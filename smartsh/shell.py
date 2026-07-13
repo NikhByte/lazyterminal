@@ -36,7 +36,14 @@ class SmartCompleter(Completer):
         self.shell = shell
 
     def get_completions(self, document, complete_event):
-        query = document.text_before_cursor.strip()
+        text_before = document.text_before_cursor.lstrip()
+        tokens = text_before.split(" ")
+        token_index = len(tokens) - 1
+
+        if token_index > 0:
+            return
+
+        query = tokens[0]
         suggestions = self.shell.rank_candidates(query)
         replace_len = len(query)
         for suggestion in suggestions:
