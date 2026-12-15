@@ -1,137 +1,107 @@
 # smartsh
 
-A shareable terminal assistant shell for Linux that adds:
+A small interactive shell for Linux that sits on top of bash. It fixes typos before they run,
+suggests commands as you type, and explains in plain English when something fails.
 
-- Autocorrect for common command typos
-- Right-side short command explanation while typing
-- Dropdown command suggestions (`Ctrl+Space`)
-- Personalized ranking based on local usage frequency and recency
-- Directory typo help for `cd` (single-match auto-fix, multi-match list)
-- Command history suggestions
-- Plain-English explanation when commands fail
-- Confirmation prompt for risky commands
+This repo is called `lazyterminal`; the tool is called `smartsh`. The installer also adds a
+`lazyterminal` command, which is the same program under a second name.
 
-## Quick start
+![smartsh fixing a typo, a mistyped folder, a failed command and showing ranked suggestions](docs/media/demo.gif)
+
+## What it does
+
+- **Autocorrect.** `gti status` runs as `git status`. Unknown command names get fuzzy-matched
+  against what is installed. You can add your own corrections in the config.
+- **Folder typos.** `cd botcontrl` finds `BotControl` and goes there. With several close matches
+  it lists them instead of guessing.
+- **Suggestions.** Press `Ctrl+Space` for a menu. Your own history is ranked first, then the rest
+  of what is on your `PATH`. Ghost text from history shows as you type.
+- **Short explanations.** A one-line hint on the right says what the command you are typing does.
+  When a command fails, a line below it says what the exit code means, like "Command not found. Check spelling or install it."
+- **A second look at risky commands.** Commands that start like `rm -rf /`, `mkfs`, `dd if=` or `shutdown`,
+  and commands containing words like `password`, `token` or `api_key`, are held back the first time. Run the
+  exact same line again to confirm.
+
+## Install
+
+Needs Linux, bash and Python 3.10 or newer.
 
 ```bash
-chmod +x install.sh
+git clone https://github.com/NikhByte/lazyterminal.git
+cd lazyterminal
 ./install.sh
 smartsh
-lazyterminal
 ```
 
-## Features
+The installer makes a virtualenv in `~/.local/share/smartsh`, puts a `smartsh` launcher (and the
+`lazyterminal` alias) in `~/.local/bin`, and adds that folder to your `PATH`. Type `help` inside
+for the built-ins, and `exit` to leave. To remove everything, run `./uninstall.sh`.
 
-- Typo map examples: `gti` -> `git`, `pyhton` -> `python`, `sl` -> `ls`
-- Fuzzy command correction for unknown command names
-- Built-ins:
-  - `help`
-  - `smartsh config`
-  - `smartsh reload`
-  - `smartsh learning status`
-  - `smartsh learning reset`
+I have run it on Ubuntu 26.04 with bash and Python 3.14. I have not tried other distributions or
+shells.
 
-## Personalization (local-only)
+## Ranking
 
-smartsh learns from successful commands and ranks suggestions to surface what you use most.
-
-Learned data is stored only on your machine in:
-
-```bash
-~/.local/share/smartsh/learning.json
-```
-
-Captured fields per command:
-
-- Full command string
-- Base command (first token)
-- Last-used timestamp
-- Working directory frequency
-- Previous-command context frequency
-
-No network calls, cloud sync, or telemetry upload are used.
-
-Sensitive command filtering is enabled via denylist patterns. Matching commands are not learned.
-Additionally, sensitive-looking commands are guarded at runtime:
-- first attempt is blocked with an error message,
-- running the exact same command again asks for confirmation.
-
-Default ranking formula:
+Suggestions are ordered by a score made from four parts:
 
 ```text
 score = 0.55*match + 0.20*frequency + 0.20*recency + 0.05*context
 ```
 
-where:
-- `match`: prefix/substring/fuzzy relevance to current input
-- `frequency`: normalized usage count
-- `recency`: exponential decay by `learning_decay_days`
-- `context`: same directory / previous base command bonus
+- `match`: how well the command fits what you typed (prefix, substring or fuzzy)
+- `frequency`: how often you run it, normalised
+- `recency`: how recently, with exponential decay set by `learning_decay_days`
+- `context`: a small bonus if you run it in this directory or after the previous command
+
+## What it keeps
+
+Everything stays on your machine. There are no network calls and no telemetry.
+
+smartsh learns from commands that succeed and stores them in `~/.local/share/smartsh/learning.json`:
+the command, its first word, when it was last used, how often per directory and which command came
+before it. Commands that match the denylist patterns are never stored.
+
+```text
+smartsh learning status   show what is stored
+smartsh learning reset    forget everything it learned
+```
+
+If `learning.json` is damaged or from an unknown version, smartsh starts again from safe defaults.
 
 ## Config
 
-Config file:
+The file is `~/.config/smartsh/config.json`. Run `smartsh reload` inside the shell after editing.
+
+| Key | Does |
+|---|---|
+| `autocorrect_enabled`, `autocorrect_threshold` | Turn autocorrect on or off, and how close a fuzzy match must be |
+| `typo_map` | Your own fixed corrections, like `"gti": "git"` |
+| `command_explain_enabled` | The hint on the right |
+| `error_explain_enabled` | The line after a failed command |
+| `confirm_dangerous` | The second look at risky commands |
+| `custom_commands` | Extra commands to offer in suggestions |
+| `learning_enabled`, `learning_top_n`, `learning_decay_days` | How the ranking learns |
+| `learning_denylist_patterns` | Commands that are never stored |
+
+## Share it with a friend
 
 ```bash
-~/.config/smartsh/config.json
-```
-
-Useful keys:
-
-- `autocorrect_enabled`
-- `autocorrect_threshold`
-- `command_explain_enabled`
-- `error_explain_enabled`
-- `confirm_dangerous`
-- `typo_map`
-- `custom_commands`
-- `learning_enabled`
-- `learning_top_n`
-- `learning_decay_days`
-- `learning_denylist_patterns`
-
-After changing config run:
-
-```bash
-smartsh
-# inside smartsh
-smartsh reload
-smartsh learning status
-smartsh learning reset
-```
-
-If `learning.json` is corrupted or schema is unsupported, smartsh resets to safe defaults automatically.
-
-## Export a shareable bundle
-
-```bash
-chmod +x export_bundle.sh
 ./export_bundle.sh
 ```
 
-Output:
+This writes `dist/smartsh_bundle_<date>.tar.gz`. On the other machine, unpack it and run
+`./install.sh` from inside the folder.
+
+## Limits
+
+- Failure explanations come from the exit code, so only a few cases are specific (command not
+  found, not executable, interrupted, and a missing or mistyped folder in `cd`). Anything else says
+  "Command failed with exit code N".
+- The suggestion menu lists every command on your `PATH`, which can be long.
+- It runs commands through bash. Other shells are not supported.
+
+## Tests
 
 ```bash
-dist/smartsh_bundle_YYYYMMDD_HHMMSS.tar.gz
+bash tests/smoke_test.sh
 ```
-
-## Install from bundle (friend's machine)
-
-```bash
-tar -xzf smartsh_bundle_*.tar.gz
-cd smartsh_bundle_*
-./install.sh
-smartsh
-lazyterminal
-```
-
-## Uninstall
-
-```bash
-./uninstall.sh
-```
-
-## Notes
-
-- Tested on bash-compatible systems.
-- Requires Python 3.10+.
