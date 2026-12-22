@@ -22,7 +22,7 @@ DEFAULT_TYPO_MAP = {
     "hitory": "history",
     "gtiu": "git",
     "docker-compose": "docker compose",
-        "dokcer": "docker",
+    "dokcer": "docker",
     "pyton": "python",
     "gerp": "grep",
     "sudp": "sudo",
@@ -112,7 +112,7 @@ BUILTINS = {
 }
 
 COMMAND_HINTS = {
-     "ls": "list files",
+    "ls": "list files",
     "cd": "change directory",
     "pwd": "show current folder",
     "mkdir": "create directory",
