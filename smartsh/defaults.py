@@ -22,6 +22,18 @@ DEFAULT_TYPO_MAP = {
     "hitory": "history",
     "gtiu": "git",
     "docker-compose": "docker compose",
+    "dokcer": "docker",
+    "doker": "docker",
+    "pyton": "python",
+    "pythn": "python",
+    "gerp": "grep",
+    "sudp": "sudo",
+    "suod": "sudo",
+    "mkidr": "mkdir",
+    "kubctl": "kubectl",
+    "igt": "git",
+    "cta": "cat",
+    "tarr": "tar",
 }
 
 COMMON_COMMANDS = [
