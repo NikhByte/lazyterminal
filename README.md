@@ -24,7 +24,7 @@ This repo is called `lazyterminal`; the tool is called `smartsh`. The installer 
 
 ## Install
 
-Needs Linux, bash and Python 3.10 or newer.
+Needs Linux or macOS, bash and Python 3.10 or newer.
 
 One line (uses pipx, so it stays out of your system Python):
 
@@ -55,8 +55,25 @@ cd lazyterminal
 This makes a virtualenv in `~/.local/share/smartsh` and puts a `smartsh` launcher (and the
 `lazyterminal` alias) in `~/.local/bin`. To remove it, run `./uninstall.sh`.
 
-I have run it on Ubuntu 26.04 with bash and Python 3.14, and CI runs the tests on Python 3.10 to 3.13.
-I have not tried other distributions or shells.
+I use it on Ubuntu 26.04 with bash and Python 3.14. CI runs the tests on Python 3.10 to 3.13 on
+Ubuntu and Debian, and on macOS. I have not tried other distributions or shells.
+
+## Use it in your normal terminal
+
+You do not have to switch shells. Add one line to `~/.bashrc` (or `~/.zshrc`):
+
+```bash
+eval "$(smartsh init bash)"   # or: eval "$(smartsh init zsh)"
+```
+
+Then, in your usual terminal:
+
+- A mistyped command is fixed: `gti status` runs as `git status`. Risky fixes ask first.
+- Type `why` after a failed command to get the plain-English explanation.
+
+Typo fixing here works for programs, not for shell built-ins like `cd` (it suggests instead of running).
+
+Prefer quiet? `smartsh --no-explain` starts the shell without hints or failure explanations, for that run only.
 
 ## Ranking
 
@@ -112,9 +129,9 @@ This writes `dist/smartsh_bundle_<date>.tar.gz`. On the other machine, unpack it
 
 ## Limits
 
-- Failure explanations come from the exit code, so only a few cases are specific (command not
-  found, not executable, interrupted, and a missing or mistyped folder in `cd`). Anything else says
-  "Command failed with exit code N".
+- Failure explanations come from the command name and exit code, not its error text. About twenty
+  common cases are specific (git outside a repo, grep with no matches, curl network errors, ssh,
+  make, docker, out-of-memory kills, and more). Anything else says "Command failed with exit code N".
 - The suggestion menu lists every command on your `PATH`, which can be long.
 - It runs commands through bash. Other shells are not supported.
 

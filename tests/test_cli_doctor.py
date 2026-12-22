@@ -5,7 +5,7 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from unittest.mock import patch
 
-from smartsh import __version__, doctor
+from smartsh import __version__, doctor, integration
 from smartsh.cli import main
 
 
@@ -69,10 +69,10 @@ class WelcomeTests(unittest.TestCase):
         import tempfile
         from pathlib import Path
 
-        from smartsh import shell as shell_mod
-
-        if not hasattr(shell_mod, "WELCOME_MARKER"):
-            self.skipTest("shell not importable")
+        try:
+            from smartsh import shell as shell_mod
+        except ModuleNotFoundError:
+            self.skipTest("prompt_toolkit not installed")
         with tempfile.TemporaryDirectory() as tmp:
             marker = Path(tmp) / "welcome_shown"
             with patch.object(shell_mod, "WELCOME_MARKER", marker):
@@ -84,3 +84,90 @@ class WelcomeTests(unittest.TestCase):
                 text = out.getvalue()
         self.assertEqual(text.count("Welcome to smartsh"), 1)
         self.assertIn("Ctrl-Space opens command menu", text)
+
+
+class ExplainTests(unittest.TestCase):
+    def setUp(self) -> None:
+        from smartsh.explain import explain_failure
+
+        self.explain = explain_failure
+
+    def test_command_specific_messages(self) -> None:
+        cases = [
+            ("grep foo file", 1, "No matches"),
+            ("diff a b", 1, "differ"),
+            ("curl http://x", 6, "resolve"),
+            ("curl http://x", 7, "refused"),
+            ("ssh host", 255, "SSH"),
+            ("make", 2, "build failed"),
+            ("sudo make", 2, "build failed"),
+            ("ls /nope", 2, "file or folder"),
+            ("node x.js", 127, "Node.js"),
+            ("sleep 1", 137, "memory"),
+            ("prog", 139, "segmentation"),
+            ("yes | head", 141, "closed"),
+        ]
+        for line, code, expect in cases:
+            with self.subTest(line=line, code=code):
+                self.assertIn(expect, self.explain(line, code))
+
+    def test_git_outside_repo(self) -> None:
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            msg = self.explain("git status", 128, cwd=tmp)
+        self.assertIn("not a git repository", msg)
+
+    def test_generic_fallbacks(self) -> None:
+        self.assertEqual(self.explain("whatever", 3), "Command failed with exit code 3.")
+        self.assertEqual(self.explain("(exit 2)", 2), "Wrong options or arguments (exit code 2).")
+        self.assertIn("SIGTERM", self.explain("x", -15))
+        self.assertIn("Command not found", self.explain("nope", 127))
+
+
+class IntegrationTests(unittest.TestCase):
+    def test_init_snippets(self) -> None:
+        for shell, marker in (("bash", "command_not_found_handle()"), ("zsh", "command_not_found_handler()")):
+            out, err = io.StringIO(), io.StringIO()
+            with redirect_stdout(out), redirect_stderr(err):
+                code = main(["init", shell])
+            self.assertEqual(code, 0)
+            self.assertIn(marker, out.getvalue())
+            self.assertIn("why()", out.getvalue())
+
+    def test_init_unknown_shell(self) -> None:
+        err = io.StringIO()
+        with redirect_stdout(io.StringIO()), redirect_stderr(err):
+            code = main(["init", "fish"])
+        self.assertEqual(code, 2)
+        self.assertIn("unknown shell", err.getvalue())
+
+    def test_fix_corrects_typo_and_quotes_args(self) -> None:
+        out = io.StringIO()
+        with redirect_stdout(out), redirect_stderr(io.StringIO()):
+            code = integration.fix_main(["--", "gti", "commit", "-m", "a b"])
+        self.assertEqual(code, 0)
+        self.assertEqual(out.getvalue().strip(), "git commit -m 'a b'")
+
+    def test_fix_no_match(self) -> None:
+        out = io.StringIO()
+        with redirect_stdout(out), redirect_stderr(io.StringIO()):
+            code = integration.fix_main(["--", "qqqqzzzzxxxx"])
+        self.assertEqual(code, 1)
+        self.assertEqual(out.getvalue(), "")
+
+    def test_fix_risky_is_refused_without_terminal(self) -> None:
+        out = io.StringIO()
+        with patch.object(integration, "_ask_tty", return_value=False), redirect_stdout(out), redirect_stderr(
+            io.StringIO()
+        ):
+            code = integration.fix_main(["--", "rmm", "-rf", "/tmp/x"])
+        self.assertEqual(code, 1)
+        self.assertEqual(out.getvalue(), "")
+
+    def test_explain_command(self) -> None:
+        out = io.StringIO()
+        with redirect_stdout(out), redirect_stderr(io.StringIO()):
+            code = main(["explain", "1", "grep", "x", "y"])
+        self.assertEqual(code, 0)
+        self.assertIn("No matches", out.getvalue())

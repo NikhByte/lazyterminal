@@ -13,6 +13,7 @@ keywords = ["shell", "terminal", "autocorrect", "cli"]
 classifiers = [
   "Environment :: Console",
   "Operating System :: POSIX :: Linux",
+  "Operating System :: MacOS",
   "Programming Language :: Python :: 3",
   "Topic :: System :: Shells",
 ]
