@@ -11,7 +11,7 @@ curl: (6) Could not resolve host: no-such-host.invalid
 explain: Could not resolve the host. Check the address and your internet connection.
 ```
 
-![smartsh fixing a typo, a mistyped folder, a failed command and showing ranked suggestions](docs/media/demo.gif)
+![A terminal session: one line in .bashrc, then gti status is fixed to git status, and why explains a failed curl and a git command run outside a repo](docs/media/demo.gif)
 
 Everything stays on your machine: no network calls, no telemetry, no account.
 
