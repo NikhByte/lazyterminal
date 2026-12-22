@@ -161,10 +161,6 @@ COMMAND_HINTS = {
     "top": "show running processes",
     "du": "disk usage",
     "df": "disk free space",
+    "disk free space",
 
-        "dokcer": "docker",
-    "pyton": "python",
-    "gerp": "grep",
-    "sudp": "sudo",
-    "mkidr": "mkdir",
        
