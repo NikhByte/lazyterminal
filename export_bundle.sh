@@ -11,7 +11,7 @@ rm -rf "${TARGET_DIR}"
 mkdir -p "${TARGET_DIR}"
 
 cp -r "${PROJECT_DIR}/smartsh" "${TARGET_DIR}/"
-cp "${PROJECT_DIR}/requirements.txt" "${TARGET_DIR}/"
+cp "${PROJECT_DIR}/requirements.txt" "${PROJECT_DIR}/pyproject.toml" "${TARGET_DIR}/"
 cp "${PROJECT_DIR}/install.sh" "${TARGET_DIR}/"
 cp "${PROJECT_DIR}/uninstall.sh" "${TARGET_DIR}/"
 cp "${PROJECT_DIR}/README.md" "${TARGET_DIR}/"

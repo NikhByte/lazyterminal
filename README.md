@@ -26,19 +26,37 @@ This repo is called `lazyterminal`; the tool is called `smartsh`. The installer 
 
 Needs Linux, bash and Python 3.10 or newer.
 
+One line (uses pipx, so it stays out of your system Python):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/NikhByte/lazyterminal/main/get.sh | sh
+```
+
+Or, if you already use pipx:
+
+```bash
+pipx install git+https://github.com/NikhByte/lazyterminal.git
+```
+
+Then open a new terminal and run `smartsh` (or `lazyterminal`, the same program). If something
+does not work, run `smartsh doctor`. It checks Python, bash and your `PATH` and prints a fix for
+each problem. Type `help` inside for the built-ins, and `exit` to leave.
+
+To remove it: `pipx uninstall lazyterminal`.
+
+### From a clone
+
 ```bash
 git clone https://github.com/NikhByte/lazyterminal.git
 cd lazyterminal
 ./install.sh
-smartsh
 ```
 
-The installer makes a virtualenv in `~/.local/share/smartsh`, puts a `smartsh` launcher (and the
-`lazyterminal` alias) in `~/.local/bin`, and adds that folder to your `PATH`. Type `help` inside
-for the built-ins, and `exit` to leave. To remove everything, run `./uninstall.sh`.
+This makes a virtualenv in `~/.local/share/smartsh` and puts a `smartsh` launcher (and the
+`lazyterminal` alias) in `~/.local/bin`. To remove it, run `./uninstall.sh`.
 
-I have run it on Ubuntu 26.04 with bash and Python 3.14. I have not tried other distributions or
-shells.
+I have run it on Ubuntu 26.04 with bash and Python 3.14, and CI runs the tests on Python 3.10 to 3.13.
+I have not tried other distributions or shells.
 
 ## Ranking
 

@@ -29,6 +29,12 @@ from .personalization import (
 )
 
 HISTORY_PATH = Path.home() / ".local" / "share" / "smartsh" / "history"
+WELCOME_MARKER = HISTORY_PATH.parent / "welcome_shown"
+
+WELCOME = """Welcome to smartsh. Three things to know:
+  - Type 'help' to see the built-ins.
+  - Press Ctrl+Space for suggestions.
+  - Type 'exit' to leave."""
 
 
 class SmartCompleter(Completer):
@@ -303,8 +309,19 @@ class SmartShell:
             print(f"explain: {self._plain_english_error(line, result.returncode)}")
         return False
 
+    def _show_banner(self) -> None:
+        if WELCOME_MARKER.exists():
+            print("smartsh: Ctrl-Space opens command menu, type 'help' for built-ins.")
+            return
+        print(WELCOME)
+        try:
+            WELCOME_MARKER.parent.mkdir(parents=True, exist_ok=True)
+            WELCOME_MARKER.touch()
+        except OSError:
+            pass
+
     def run(self) -> int:
-        print("smartsh: Ctrl-Space opens command menu, type 'help' for built-ins.")
+        self._show_banner()
         while True:
             try:
                 line = self.session.prompt(self._prompt(), rprompt=lambda: self._right_prompt()).strip()
