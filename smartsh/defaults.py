@@ -162,4 +162,9 @@ COMMAND_HINTS = {
     "gerp": "grep",
     "sudp": "sudo",
     "mkidr": "mkdir",
+       "dokcer": "docker",
+    "pyton": "python",
+    "gerp": "grep",
+    "sudp": "sudo",
+    "mkidr": "mkdir",
 }
