@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import sys
 from pathlib import Path
 
-from . import __version__
+from . import __version__, config
 
 MIN_PYTHON = (3, 10)
 
@@ -55,7 +56,26 @@ def _check_tty() -> tuple[bool, str, str]:
     return False, "not running in an interactive terminal", "Run smartsh from a normal terminal window."
 
 
-CHECKS = (_check_python, _check_bash, _check_prompt_toolkit, _check_path, _check_tty)
+def _check_config() -> tuple[bool, str, str]:
+    """Inspect the config without loading defaults or rewriting the file."""
+    path = config.CONFIG_PATH
+    repair = f"Back up {path}, then fix it as a UTF-8 JSON object."
+    try:
+        loaded = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return True, "config.json not created yet (defaults will be used)", ""
+    except json.JSONDecodeError as error:
+        return False, f"config.json has invalid JSON at line {error.lineno}, column {error.colno}", repair
+    except UnicodeDecodeError:
+        return False, "config.json is not valid UTF-8", repair
+    except OSError:
+        return False, "config.json is unreadable", f"Check permissions and file type at {path}."
+    if not isinstance(loaded, dict):
+        return False, "config.json must contain a JSON object", repair
+    return True, "config.json is valid", ""
+
+
+CHECKS = (_check_python, _check_bash, _check_prompt_toolkit, _check_path, _check_config, _check_tty)
 
 
 def run_checks() -> list[tuple[bool, str, str]]:

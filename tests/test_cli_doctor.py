@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import io
+import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
 from unittest.mock import patch
 
-from smartsh import __version__, doctor, integration
+from smartsh import __version__, config, doctor, integration
 from smartsh.cli import main
 
 
@@ -37,6 +39,20 @@ class CliTests(unittest.TestCase):
         self.assertIn(code, (0, 1))
 
 
+    def test_doctor_reports_bad_config_without_rewriting_it(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "config.json"
+            invalid = '{\n  "setting":,\n}'
+            path.write_text(invalid, encoding="utf-8")
+            with patch.object(config, "CONFIG_PATH", path):
+                code, out, _ = self.run_cli(["doctor"])
+            self.assertEqual(code, 1)
+            self.assertIn("invalid JSON", out)
+            self.assertIn("line 2", out)
+            self.assertIn("fix:", out)
+            self.assertEqual(path.read_text(encoding="utf-8"), invalid)
+
+
 class DoctorTests(unittest.TestCase):
     def test_old_python_reports_fix(self) -> None:
         with patch.object(doctor.sys, "version_info", (3, 8, 0, "final", 0)):
@@ -58,6 +74,53 @@ class DoctorTests(unittest.TestCase):
             ok, _, fix = doctor._check_path()
         self.assertFalse(ok)
         self.assertIn(".bashrc", fix)
+
+
+    def test_config_missing_is_normal_and_not_created(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "config.json"
+            with patch.object(config, "CONFIG_PATH", path):
+                ok, message, fix = doctor._check_config()
+            self.assertTrue(ok)
+            self.assertIn("not created", message)
+            self.assertFalse(fix)
+            self.assertFalse(path.exists())
+
+    def test_config_valid_object_is_not_modified(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "config.json"
+            valid = '{"autocorrect_enabled": false}'
+            path.write_text(valid, encoding="utf-8")
+            with patch.object(config, "CONFIG_PATH", path):
+                ok, _, fix = doctor._check_config()
+            self.assertTrue(ok)
+            self.assertFalse(fix)
+            self.assertEqual(path.read_text(encoding="utf-8"), valid)
+
+    def test_config_rejects_non_object_and_non_utf8(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "config.json"
+            with patch.object(config, "CONFIG_PATH", path):
+                for raw, expected in ((b'[]', "JSON object"), (b'\xff', "UTF-8")):
+                    with self.subTest(raw=raw):
+                        path.write_bytes(raw)
+                        ok, message, fix = doctor._check_config()
+                        self.assertFalse(ok)
+                        self.assertIn(expected, message)
+                        self.assertTrue(fix)
+                        self.assertEqual(path.read_bytes(), raw)
+
+    def test_config_unreadable_reports_fix(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "config.json"
+            path.write_text("{}", encoding="utf-8")
+            with patch.object(config, "CONFIG_PATH", path), patch.object(
+                Path, "read_text", side_effect=PermissionError(13, "Permission denied")
+            ):
+                ok, message, fix = doctor._check_config()
+            self.assertFalse(ok)
+            self.assertIn("unreadable", message)
+            self.assertTrue(fix)
 
 
 if __name__ == "__main__":
