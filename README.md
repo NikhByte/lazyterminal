@@ -182,3 +182,7 @@ bash tests/smoke_test.sh
 
 Want to help? See [CONTRIBUTING.md](CONTRIBUTING.md). There are small, well-described issues
 labelled "good first issue".
+
+## License
+
+[MIT](LICENSE).

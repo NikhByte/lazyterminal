@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=64"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,6 +8,8 @@ dynamic = ["version"]
 description = "smartsh: a small shell on top of bash that fixes typos, suggests commands and explains failures."
 readme = "README.md"
 requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = ["prompt_toolkit>=3.0.36"]
 keywords = ["shell", "terminal", "autocorrect", "cli"]
 classifiers = [
