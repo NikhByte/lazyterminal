@@ -34,6 +34,28 @@ jobs:
       - run: smartsh --version
       - run: smartsh init zsh
 
+  e2e:
+    # Runs the real one-line installer, then drives real interactive shells.
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install with get.sh
+        run: LAZYTERMINAL_SOURCE="$PWD" sh get.sh
+      - run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - run: smartsh --version
+      - run: smartsh doctor || true
+      - name: zsh integration
+        run: python tests/e2e_integration.py zsh
+      - name: bash integration (system bash)
+        run: python tests/e2e_integration.py bash /bin/bash
+
   debian:
     runs-on: ubuntu-latest
     container: python:3.12-bookworm
