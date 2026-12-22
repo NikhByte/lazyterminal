@@ -6,7 +6,6 @@ import os
 import shlex
 import subprocess
 import difflib
-import signal
 from pathlib import Path
 
 from prompt_toolkit import PromptSession
@@ -19,6 +18,7 @@ from prompt_toolkit.shortcuts import confirm
 
 from .autocorrect import maybe_autocorrect
 from .config import CONFIG_PATH, ensure_config, load_config
+from .explain import explain_failure
 from .defaults import BUILTINS, COMMAND_HINTS, DANGEROUS_PREFIXES
 from .personalization import (
     LEARNING_PATH,
@@ -29,6 +29,12 @@ from .personalization import (
 )
 
 HISTORY_PATH = Path.home() / ".local" / "share" / "smartsh" / "history"
+WELCOME_MARKER = HISTORY_PATH.parent / "welcome_shown"
+
+WELCOME = """Welcome to smartsh. Three things to know:
+  - Type 'help' to see the built-ins.
+  - Press Ctrl+Space for suggestions.
+  - Type 'exit' to leave."""
 
 
 class SmartCompleter(Completer):
@@ -44,8 +50,9 @@ class SmartCompleter(Completer):
 
 
 class SmartShell:
-    def __init__(self) -> None:
-        self.cfg = ensure_config()
+    def __init__(self, overrides: dict | None = None) -> None:
+        self.overrides = dict(overrides or {})
+        self.cfg = {**ensure_config(), **self.overrides}
         HISTORY_PATH.parent.mkdir(parents=True, exist_ok=True)
         self.learning_store = PersonalizationStore(
             LEARNING_PATH,
@@ -128,23 +135,7 @@ class SmartShell:
         return "run shell command"
 
     def _plain_english_error(self, line: str, returncode: int) -> str:
-        if returncode == 0:
-            return "Command completed successfully."
-        if returncode == 126:
-            return "Command exists but is not executable."
-        if returncode == 127:
-            return "Command not found. Check spelling or install it."
-        if returncode == 130:
-            return "Command was interrupted by Ctrl+C."
-        if returncode > 0:
-            return f"Command failed with exit code {returncode}."
-
-        signal_num = abs(returncode)
-        try:
-            signal_name = signal.Signals(signal_num).name
-            return f"Command was terminated by signal {signal_name}."
-        except ValueError:
-            return f"Command was terminated by signal {signal_num}."
+        return explain_failure(line, returncode, cwd=os.getcwd())
 
     def _plain_english_cd_error(self, target: str, exc: OSError) -> str:
         expanded = os.path.expanduser(target)
@@ -171,7 +162,7 @@ class SmartShell:
             print(str(CONFIG_PATH))
             return True
         if line == "smartsh reload":
-            self.cfg = load_config()
+            self.cfg = {**load_config(), **self.overrides}
             self.learning_store.decay_days = float(self.cfg.get("learning_decay_days", 30))
             self.command_cache = self._build_command_cache()
             self.session.completer = SmartCompleter(self)
@@ -303,8 +294,19 @@ class SmartShell:
             print(f"explain: {self._plain_english_error(line, result.returncode)}")
         return False
 
+    def _show_banner(self) -> None:
+        if WELCOME_MARKER.exists():
+            print("smartsh: Ctrl-Space opens command menu, type 'help' for built-ins.")
+            return
+        print(WELCOME)
+        try:
+            WELCOME_MARKER.parent.mkdir(parents=True, exist_ok=True)
+            WELCOME_MARKER.touch()
+        except OSError:
+            pass
+
     def run(self) -> int:
-        print("smartsh: Ctrl-Space opens command menu, type 'help' for built-ins.")
+        self._show_banner()
         while True:
             try:
                 line = self.session.prompt(self._prompt(), rprompt=lambda: self._right_prompt()).strip()
@@ -346,8 +348,8 @@ class SmartShell:
             self._run_external(line)
 
 
-def main() -> int:
-    shell = SmartShell()
+def main(overrides: dict | None = None) -> int:
+    shell = SmartShell(overrides=overrides)
     return shell.run()
 
 

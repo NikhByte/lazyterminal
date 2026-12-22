@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lazyterminal"
+dynamic = ["version"]
+description = "smartsh: a small shell on top of bash that fixes typos, suggests commands and explains failures."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["prompt_toolkit>=3.0.36"]
+keywords = ["shell", "terminal", "autocorrect", "cli"]
+classifiers = [
+  "Environment :: Console",
+  "Operating System :: POSIX :: Linux",
+  "Operating System :: MacOS",
+  "Programming Language :: Python :: 3",
+  "Topic :: System :: Shells",
+]
+
+[project.urls]
+Homepage = "https://github.com/NikhByte/lazyterminal"
+Issues = "https://github.com/NikhByte/lazyterminal/issues"
+
+[project.scripts]
+smartsh = "smartsh.cli:main"
+lazyterminal = "smartsh.cli:main"
+
+[tool.setuptools]
+packages = ["smartsh"]
+
+[tool.setuptools.dynamic]
+version = { attr = "smartsh.__version__" }
