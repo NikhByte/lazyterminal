@@ -106,6 +106,11 @@ class ExplainTests(unittest.TestCase):
             ("sleep 1", 137, "memory"),
             ("prog", 139, "segmentation"),
             ("yes | head", 141, "closed"),
+            ("cargo test", 101, "Cargo failed"),
+            ("go test ./...", 1, "go command failed"),
+            ("kubectl get pods", 1, "kubectl failed"),
+            ("terraform apply", 1, "Terraform failed"),
+            ("terraform plan -detailed-exitcode", 2, "pending changes"),
         ]
         for line, code, expect in cases:
             with self.subTest(line=line, code=code):
