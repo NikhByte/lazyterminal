@@ -206,7 +206,7 @@ class IntegrationTests(unittest.TestCase):
     def test_init_unknown_shell(self) -> None:
         err = io.StringIO()
         with redirect_stdout(io.StringIO()), redirect_stderr(err):
-            code = main(["init", "fish"])
+            code = main(["init", "tcsh"])
         self.assertEqual(code, 2)
         self.assertIn("unknown shell", err.getvalue())
 
