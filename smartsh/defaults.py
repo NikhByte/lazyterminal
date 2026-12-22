@@ -112,7 +112,7 @@ BUILTINS = {
 }
 
 COMMAND_HINTS = {
-    "ls": "list files",
+     "ls": "list files",
     "cd": "change directory",
     "pwd": "show current folder",
     "mkdir": "create directory",
@@ -161,8 +161,4 @@ COMMAND_HINTS = {
     "top": "show running processes",
     "du": "disk usage",
     "df": "disk free space",
-        "du": "disk usage",
-    "df": "disk free space",
 }
-
-       
