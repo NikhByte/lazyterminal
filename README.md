@@ -174,6 +174,15 @@ This writes `dist/smartsh_bundle_<date>.tar.gz`. On the other machine, unpack it
 - The suggestion menu lists every command on your `PATH`, which can be long.
 - The standalone `smartsh` shell is built and tested around bash. In zsh, use `smartsh init zsh` instead. Other shells are not supported.
 
+## Troubleshooting
+
+Run `smartsh doctor` first if it is on your `PATH`—it checks Python, bash, and `PATH` and prints a fix for each issue.
+
+- **`smartsh: command not found` after installing:** Make sure `~/.local/bin` is on your `PATH`. Add `export PATH="$HOME/.local/bin:$PATH"` to `~/.bashrc` (or `~/.zshrc`) and open a new terminal.
+- **Python older than 3.10:** `smartsh` requires Python 3.10 or newer. Install a newer Python via your package manager (or `brew install python` on macOS) and reinstall so `smartsh` uses it.
+- **`pipx` not found:** Install `pipx` first (`python3 -m pip install --user pipx && python3 -m pipx ensurepath`, or `brew install pipx` on macOS), or use the [from-a-clone `./install.sh`](#from-a-clone) path which creates a local virtualenv without `pipx`.
+- **macOS install notes:** Run `pipx ensurepath` and restart your terminal so `~/.local/bin` is picked up. macOS ships with zsh by default; use `eval "$(smartsh init zsh)"` in `~/.zshrc` for the helper mode, or install bash if you want the standalone `smartsh` shell.
+
 ## Tests and contributing
 
 ```bash
