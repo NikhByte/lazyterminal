@@ -150,6 +150,8 @@ class SmartShell:
 
     def _is_dangerous(self, line: str) -> bool:
         lowered = line.strip().lower()
+        while lowered.startswith("sudo "):
+            lowered = lowered[5:].lstrip()
         return any(lowered.startswith(prefix) for prefix in DANGEROUS_PREFIXES)
 
     def _run_builtin(self, line: str) -> bool:

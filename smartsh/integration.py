@@ -66,6 +66,8 @@ def init_main(args: list[str]) -> int:
 
 def _is_risky(line: str, denylist: list[str]) -> bool:
     lowered = line.strip().lower()
+    while lowered.startswith("sudo "):
+        lowered = lowered[5:].lstrip()
     return any(lowered.startswith(p) for p in DANGEROUS_PREFIXES) or is_sensitive_command(line, denylist)
 
 
