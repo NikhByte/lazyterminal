@@ -119,6 +119,16 @@ def explain_failure(line: str, returncode: int, cwd: str | None = None) -> str:
         return "Python could not run that (bad option or file not found)."
     if cmd in {"npm", "pnpm", "yarn"} and returncode == 1:
         return "The package manager reported an error. Read the first error above."
+    if cmd == "cargo" and returncode == 101:
+        return "Cargo failed (compile error, failed test, or panic). Check the first error above."
+    if cmd == "go" and returncode == 1:
+        return "The go command failed (build or test error). Check the message above."
+    if cmd == "kubectl" and returncode == 1:
+        return "kubectl failed. Check your cluster connection, context, namespace, and the message above."
+    if cmd == "terraform" and returncode == 1:
+        return "Terraform failed. Check your configuration, credentials, or state lock and read the message above."
+    if cmd == "terraform" and returncode == 2:
+        return "Terraform succeeded with pending changes detected (when using -detailed-exitcode)."
 
     if returncode == 2:
         if cmd and all(ch.isalnum() or ch in "-_." for ch in cmd):
