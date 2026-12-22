@@ -22,6 +22,11 @@ DEFAULT_TYPO_MAP = {
     "hitory": "history",
     "gtiu": "git",
     "docker-compose": "docker compose",
+        "dokcer": "docker",
+    "pyton": "python",
+    "gerp": "grep",
+    "sudp": "sudo",
+    "mkidr": "mkdir",
 }
 
 COMMON_COMMANDS = [
@@ -162,9 +167,4 @@ COMMAND_HINTS = {
     "gerp": "grep",
     "sudp": "sudo",
     "mkidr": "mkdir",
-       "dokcer": "docker",
-    "pyton": "python",
-    "gerp": "grep",
-    "sudp": "sudo",
-    "mkidr": "mkdir",
-}
+       
