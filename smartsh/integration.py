@@ -1,4 +1,4 @@
-"""Use smartsh from your normal bash or zsh: `eval "$(smartsh init bash)"` in your rc file.
+"""Use smartsh from bash, zsh, or fish: `eval "$(smartsh init bash)"` or `smartsh init fish | source`.
 
 It adds two things and does not replace your shell:
   - typo fixing: when a command is not found, the fixed command is offered or run
@@ -46,10 +46,29 @@ why() {
 }
 '''
 
+FISH_SNIPPET = r'''# smartsh integration (fish)
+function fish_command_not_found
+  set -l fixed (command smartsh fix -- $argv)
+  if test $status -ne 0
+    printf 'fish: Unknown command: %s\n' "$argv[1]" >&2
+    return 127
+  end
+  eval $fixed
+end
+function why
+  set -l code $status
+  command smartsh explain $code "$history[1]"
+end
+'''
+
 
 def detect_shell() -> str:
     name = Path(os.environ.get("SHELL", "")).name
-    return "zsh" if name == "zsh" else "bash"
+    if name == "zsh":
+        return "zsh"
+    if name == "fish":
+        return "fish"
+    return "bash"
 
 
 def init_main(args: list[str]) -> int:
@@ -60,7 +79,13 @@ def init_main(args: list[str]) -> int:
     if shell == "zsh":
         print(ZSH_SNIPPET, end="")
         return 0
-    print(f"smartsh: unknown shell '{shell}'. Use: smartsh init bash   or   smartsh init zsh", file=sys.stderr)
+    if shell == "fish":
+        print(FISH_SNIPPET, end="")
+        return 0
+    print(
+        f"smartsh: unknown shell '{shell}'. Use: smartsh init bash, zsh, or fish",
+        file=sys.stderr,
+    )
     return 2
 
 
