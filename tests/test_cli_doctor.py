@@ -171,3 +171,31 @@ class IntegrationTests(unittest.TestCase):
             code = main(["explain", "1", "grep", "x", "y"])
         self.assertEqual(code, 0)
         self.assertIn("No matches", out.getvalue())
+
+
+class PathDiscoveryTests(unittest.TestCase):
+    def test_unreadable_entries_are_skipped(self) -> None:
+        import os
+        import tempfile
+        from pathlib import Path
+
+        from smartsh import personalization
+
+        with tempfile.TemporaryDirectory() as tmp:
+            good = Path(tmp) / "goodcmd"
+            good.write_text("#!/bin/sh\n")
+            good.chmod(0o755)
+            real_is_file = Path.is_file
+
+            def flaky(self):
+                if self.name == "badcmd":
+                    raise PermissionError(13, "Permission denied")
+                return real_is_file(self)
+
+            (Path(tmp) / "badcmd").write_text("x")
+            with patch.dict(os.environ, {"PATH": tmp + os.pathsep + "/definitely/not/a/dir"}), patch.object(
+                Path, "is_file", flaky
+            ):
+                found = personalization.discover_path_commands()
+        self.assertIn("goodcmd", found)
+        self.assertNotIn("badcmd", found)

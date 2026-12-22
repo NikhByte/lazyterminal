@@ -234,13 +234,21 @@ class PersonalizationStore:
 
 def discover_path_commands() -> set[str]:
     commands: set[str] = set()
-    for bin_dir in os.environ.get("PATH", "").split(":"):
+    for bin_dir in os.environ.get("PATH", "").split(os.pathsep):
         if not bin_dir:
             continue
         p = Path(bin_dir)
-        if not p.is_dir():
+        try:
+            if not p.is_dir():
+                continue
+            entries = list(p.iterdir())
+        except OSError:
             continue
-        for item in p.iterdir():
-            if item.is_file() and os.access(item, os.X_OK):
-                commands.add(item.name)
+        for item in entries:
+            try:
+                if item.is_file() and os.access(item, os.X_OK):
+                    commands.add(item.name)
+            except OSError:
+                # unreadable entries exist on real systems (for example on macOS); skip them
+                continue
     return commands
