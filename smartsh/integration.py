@@ -20,11 +20,14 @@ from .explain import explain_failure
 from .personalization import discover_path_commands, is_sensitive_command
 
 BASH_SNIPPET = r'''# smartsh integration (bash)
-command_not_found_handle() {
-  local fixed
-  fixed="$(command smartsh fix -- "$@")" || { printf 'bash: %s: command not found\n' "$1" >&2; return 127; }
-  eval "$fixed"
-}
+# Typo fixing needs bash 4 or newer (macOS ships bash 3.2, where only `why` is available).
+if [ "${BASH_VERSINFO[0]:-0}" -ge 4 ]; then
+  command_not_found_handle() {
+    local fixed
+    fixed="$(command smartsh fix -- "$@")" || { printf 'bash: %s: command not found\n' "$1" >&2; return 127; }
+    eval "$fixed"
+  }
+fi
 why() {
   local code=$?
   command smartsh explain "$code" "$(fc -ln -1 -1 2>/dev/null)"

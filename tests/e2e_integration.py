@@ -63,9 +63,16 @@ def run(name: str, shell_path: str) -> int:
         args = [shell_path, "--norc", "--noprofile", "-i"] if name == "bash" else [shell_path, "-f", "-i"]
         os.execv(shell_path, args)
 
+    # bash older than 4 (macOS ships 3.2) has no command-not-found hook: only `why` is expected to work
+    old_bash = name == "bash" and bool(re.search(r"version [123]\.", version[0] if version else ""))
+    if old_bash:
+        print("note: bash < 4, so typo fixing is not expected here; checking `why` only")
+
     transcript = drain(fd, quiet=1.0, limit=10)
     failures = []
     for template, expected in STEPS:
+        if old_bash and template.startswith(("gti", "zzzz")):
+            expected = []
         line = template.format(name=name)
         os.write(fd, (line + "\n").encode())
         output = drain(fd, quiet=1.5, limit=25)

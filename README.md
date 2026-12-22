@@ -111,6 +111,7 @@ Ubuntu and Debian, and on macOS. I have not tried other distributions or shells.
 - A mistyped command is fixed: `gti status` runs as `git status`. Risky fixes ask first.
 - Type `why` after a failed command to get the plain-English explanation.
 - It fixes programs, not shell built-ins like `cd` (for those it suggests instead of running).
+- Typo fixing in bash needs bash 4 or newer. The bash that ships with macOS is 3.2, where only `why` works. zsh, the default on macOS, works fully; or run `brew install bash`.
 
 Prefer quiet? `smartsh --no-explain` starts the shell without hints or failure explanations, for that run only.
 
