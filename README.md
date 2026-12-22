@@ -1,12 +1,58 @@
 # smartsh
 
-A small interactive shell for Linux that sits on top of bash. It fixes typos before they run,
-suggests commands as you type, and explains in plain English when something fails.
+**Fixes your terminal typos and explains your errors in plain English.**
+Use it as a small helper inside the terminal you already have, or as a small shell of its own.
 
-This repo is called `lazyterminal`; the tool is called `smartsh`. The installer also adds a
-`lazyterminal` command, which is the same program under a second name.
+```text
+$ gti status
+autocorrect [mapped 'gti' -> 'git']: gti -> git
+$ curl http://no-such-host.invalid
+curl: (6) Could not resolve host: no-such-host.invalid
+explain: Could not resolve the host. Check the address and your internet connection.
+```
 
 ![smartsh fixing a typo, a mistyped folder, a failed command and showing ranked suggestions](docs/media/demo.gif)
+
+Everything stays on your machine: no network calls, no telemetry, no account.
+
+## Try it in 30 seconds
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/NikhByte/lazyterminal/main/get.sh | sh
+smartsh
+```
+
+Needs Linux or macOS, bash and Python 3.10 or newer. [Other ways to install](#install) are below.
+The repo is called `lazyterminal` and the tool is called `smartsh`; the `lazyterminal` command is the
+same program under a second name.
+
+## Two ways to use it
+
+**1. Inside your normal terminal.** Nothing to switch. Add one line to `~/.bashrc` (or `~/.zshrc`):
+
+```bash
+eval "$(smartsh init bash)"   # or: eval "$(smartsh init zsh)"
+```
+
+Mistyped commands are fixed, and `why` explains the last failure.
+
+**2. As its own shell.** Run `smartsh`. You also get suggestions as you type (`Ctrl+Space`),
+ghost text from your history, a hint for the command you are typing, and folder-typo fixing for `cd`.
+
+## How it compares
+
+These tools do different jobs, and many people use them together.
+
+| | What it is | Fixes typos | Explains failures | Switch shells? |
+|---|---|---|---|---|
+| **smartsh** | Helper for bash or zsh, or a small shell of its own | Yes, before the command runs | Yes, in plain English | No for the helper, yes for the shell |
+| [thefuck](https://github.com/nvbn/thefuck) | Corrects the previous command when you type its alias | Yes, after a failure | No | No |
+| [fish](https://fishshell.com) | A full shell with suggestions and highlighting built in | No | No | Yes, and it is not bash-compatible |
+| [zsh-autosuggestions](https://github.com/zsh-users/zsh-autosuggestions) | A zsh plugin that shows ghost text from history | No | No | No, but zsh only |
+
+Pick smartsh if you want typo fixing and plain explanations without changing how your shell works.
+Pick fish if you want a whole new shell experience, and thefuck if you want fixes for failures
+beyond typos.
 
 ## What it does
 
@@ -58,20 +104,13 @@ This makes a virtualenv in `~/.local/share/smartsh` and puts a `smartsh` launche
 I use it on Ubuntu 26.04 with bash and Python 3.14. CI runs the tests on Python 3.10 to 3.13 on
 Ubuntu and Debian, and on macOS. I have not tried other distributions or shells.
 
-## Use it in your normal terminal
+## More on the normal-terminal mode
 
-You do not have to switch shells. Add one line to `~/.bashrc` (or `~/.zshrc`):
-
-```bash
-eval "$(smartsh init bash)"   # or: eval "$(smartsh init zsh)"
-```
-
-Then, in your usual terminal:
+`smartsh init bash` (or `zsh`) prints a few lines for your rc file. Inside your usual terminal:
 
 - A mistyped command is fixed: `gti status` runs as `git status`. Risky fixes ask first.
 - Type `why` after a failed command to get the plain-English explanation.
-
-Typo fixing here works for programs, not for shell built-ins like `cd` (it suggests instead of running).
+- It fixes programs, not shell built-ins like `cd` (for those it suggests instead of running).
 
 Prefer quiet? `smartsh --no-explain` starts the shell without hints or failure explanations, for that run only.
 
@@ -133,10 +172,13 @@ This writes `dist/smartsh_bundle_<date>.tar.gz`. On the other machine, unpack it
   common cases are specific (git outside a repo, grep with no matches, curl network errors, ssh,
   make, docker, out-of-memory kills, and more). Anything else says "Command failed with exit code N".
 - The suggestion menu lists every command on your `PATH`, which can be long.
-- It runs commands through bash. Other shells are not supported.
+- The standalone `smartsh` shell is built and tested around bash. In zsh, use `smartsh init zsh` instead. Other shells are not supported.
 
-## Tests
+## Tests and contributing
 
 ```bash
 bash tests/smoke_test.sh
 ```
+
+Want to help? See [CONTRIBUTING.md](CONTRIBUTING.md). There are small, well-described issues
+labelled "good first issue".
