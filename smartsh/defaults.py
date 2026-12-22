@@ -161,6 +161,8 @@ COMMAND_HINTS = {
     "top": "show running processes",
     "du": "disk usage",
     "df": "disk free space",
-    "disk free space",
+        "du": "disk usage",
+    "df": "disk free space",
+}
 
        
