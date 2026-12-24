@@ -83,7 +83,9 @@ beyond typos.
   and what to try. Pipe works too: `npm start 2>&1 | smartsh explain -`. It knows about 40 common errors.
 - **Install hints.** For about 40 common programs, "not found" comes with the command for your system, like
   `sudo apt install ripgrep` for `rg`.
-- **Flag hints.** Typing `tar -xzvf` shows "extract, gzip, list files, archive file" on the right.
+- **Tab menu.** In the `smartsh` shell, Tab lists the commands that continue what you typed, with what each one does.
+- **Flag hints.** Typing `tar -xzvf` shows "x = unpack, z = gzip (.gz), v = show each file, f = archive name next"
+  on the right. In your normal terminal, `smartsh explain tar -xzvf` lists them.
 - **Your week.** `smartsh stats` counts typos fixed, failures explained and risky commands not run.
 - **A second look at risky commands.** `rm -rf` on wide targets, any `sudo rm`, `mkfs`, `dd`, `shutdown`,
   `git push --force`, `git reset --hard`, `git clean -f`, `chmod -R 777` and `docker system prune` say why

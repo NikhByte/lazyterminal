@@ -166,6 +166,22 @@ COMMAND_HINTS = {
     "git commit": "commit staged changes",
     "git push": "push to remote",
     "git pull": "pull from remote",
+    "git log": "show past commits",
+    "git diff": "show unsaved changes line by line",
+    "git switch": "change branch",
+    "git checkout": "change branch or restore files",
+    "git branch": "list or manage branches",
+    "git stash": "put changes aside for later",
+    "git restore": "undo changes to a file",
+    "git merge": "join another branch into this one",
+    "git rebase": "replay your commits on another branch",
+    "git clone": "copy a repo to this computer",
+    "git fetch": "download changes, do not apply them",
+    "git show": "show one commit",
+    "git reset": "move back to an earlier commit",
+    "git init": "start a new repo here",
+    "git remote": "list or manage remotes",
+    "git tag": "name a commit",
     "python": "run python",
     "python3": "run python",
     "pip": "manage python packages",
@@ -173,11 +189,18 @@ COMMAND_HINTS = {
     "npm": "run npm command",
     "npm install": "install node packages",
     "npm run": "run npm script",
+    "npm test": "run the tests",
+    "npm start": "start the app",
     "pnpm": "run pnpm command",
     "yarn": "run yarn command",
     "docker": "run docker command",
     "docker ps": "list containers",
     "docker images": "list docker images",
+    "docker run": "start a new container",
+    "docker build": "build an image",
+    "docker exec": "run a command in a container",
+    "docker logs": "show a container's output",
+    "docker stop": "stop a container",
     "docker compose": "run compose command",
     "kubectl": "run kubernetes command",
     "ssh": "open remote shell",
@@ -201,4 +224,16 @@ COMMAND_HINTS = {
     "apt": "manage debian packages",
     "uv": "manage python environments",
     "pytest": "run python tests",
+}
+
+# everyday commands, most used first; a typo close to one of these is most likely meant to be it
+EVERYDAY = {
+    name: place
+    for place, name in enumerate(
+        "git ls cd python3 python npm sudo cat docker grep rm cp mv mkdir ssh curl clear exit vim nano code apt pip pip3 "
+        "node make find tar echo touch chmod ps kill top htop df du man tail head less wget unzip zip npx pnpm yarn "
+        "kubectl systemctl history pwd which chown sed awk sort diff ping scp rsync smartsh tmux cargo go java gcc "
+        "bash zsh fish gh snap brew dnf pacman rmdir ln wc whoami uname date free mount file tree jq sleep "
+        "export source alias pipx uv bun deno rustc javac cmake terraform helm journalctl killall reboot".split()
+    )
 }

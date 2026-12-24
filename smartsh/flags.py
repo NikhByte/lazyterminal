@@ -1,4 +1,4 @@
-"""What the flags you are typing mean: `tar -xzvf` -> extract, gzip, list files, archive file.
+"""What the flags you are typing mean: `tar -xzvf` -> x = unpack, z = gzip (.gz) and so on.
 
 Only flags in the table are explained. Unknown ones are left out rather than guessed.
 """
@@ -7,11 +7,11 @@ from __future__ import annotations
 
 from .safety import split_commands, strip_prefixes
 
-MAX_LENGTH = 70
+MAX_LENGTH = 90
 
 _TAR = {
-    "x": "extract", "c": "create", "t": "list contents", "z": "gzip", "j": "bzip2", "J": "xz",
-    "v": "list files", "f": "archive file", "C": "into folder", "p": "keep permissions",
+    "x": "unpack", "c": "create", "t": "list contents", "z": "gzip (.gz)", "j": "bzip2 (.bz2)", "J": "xz (.xz)",
+    "v": "show each file", "f": "archive name next", "C": "into folder", "p": "keep permissions",
 }
 
 # "tool" or "tool subcommand" -> flag without its dashes -> meaning
@@ -104,37 +104,37 @@ FLAGS["pip3 install"] = FLAGS["pip install"]
 FLAGS["npm i"] = FLAGS["npm install"]
 
 
-def _word_meanings(word: str, table: dict[str, str]) -> list[str]:
+def _word_meanings(word: str, table: dict[str, str]) -> list[tuple[str, str]]:
     if word.startswith("--"):
-        meaning = table.get(word[2:].split("=", 1)[0])
-        return [meaning] if meaning else []
+        name = word[2:].split("=", 1)[0]
+        return [(f"--{name}", table[name])] if name in table else []
     body = word[1:]
     if body in table:
-        return [table[body]]
-    found: list[str] = []
+        return [(body, table[body])]
+    found: list[tuple[str, str]] = []
     for letter in body:  # -xzvf is four flags; a letter we do not know may start a value, so stop there
         if letter not in table:
             break
-        found.append(table[letter])
+        found.append((letter, table[letter]))
     return found
 
 
-def explain_flags(line: str) -> str | None:
-    """Meanings of the flags of the command being typed (the last one on a pipeline)."""
+def flag_meanings(line: str) -> list[tuple[str, str]]:
+    """(flag, meaning) for the command being typed (the last one on a pipeline)."""
     commands = split_commands(line)
     if not commands:
-        return None
+        return []
     words, _ = strip_prefixes(commands[-1])
     if not words:
-        return None
+        return []
     tool, args = words[0], words[1:]
     table = FLAGS.get(tool)
     if args and f"{tool} {args[0]}" in FLAGS:
         table, args = FLAGS[f"{tool} {args[0]}"], args[1:]
     if table is None:
-        return None
+        return []
 
-    meanings: list[str] = []
+    meanings: list[tuple[str, str]] = []
     if tool == "tar" and args and not args[0].startswith("-") and set(args[0]) <= set(_TAR):
         meanings += _word_meanings("-" + args[0], table)  # tar xzf works without the dash
         args = args[1:]
@@ -143,9 +143,16 @@ def explain_flags(line: str) -> str | None:
             break
         if word.startswith("-") and len(word) > 1:
             meanings += _word_meanings(word, table)
+    return list(dict.fromkeys(meanings))
 
-    unique = list(dict.fromkeys(meanings))
-    if not unique:
+
+def explain_flags(line: str, room: int = MAX_LENGTH) -> str | None:
+    """One line for the hint on the right: `x = unpack, z = gzip (.gz)`. Cut at a comma when there is no room."""
+    parts = [f"{flag} = {meaning}" for flag, meaning in flag_meanings(line)]
+    if not parts:
         return None
-    text = ", ".join(unique)
-    return text if len(text) <= MAX_LENGTH else text[: MAX_LENGTH - 1].rsplit(",", 1)[0] + ", ..."
+    text = ", ".join(parts)
+    while len(text) > room and len(parts) > 1:
+        parts.pop()
+        text = ", ".join(parts) + ", ..."
+    return text

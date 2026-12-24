@@ -16,6 +16,7 @@ USAGE = """usage: smartsh [--no-explain] [--help] [--version] [command]
                         in fish:                  smartsh init fish | source
   explain CODE [CMD]    explain an exit code, for example: smartsh explain 127 gti
   explain "MESSAGE"     explain an error message (use - to read it from a pipe)
+  explain tar -xzvf     say what each flag of a command means
   dirs                  list the folders you use most (j NAME jumps to one); dirs reset forgets them
   stats [DAYS]          what smartsh did for you this week; stats reset forgets it
   set [NAME on|off]     list the on/off settings, or change one: smartsh set confirm_guesses off

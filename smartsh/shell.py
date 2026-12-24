@@ -5,6 +5,7 @@ from __future__ import annotations
 import html
 import os
 import shlex
+import shutil
 import subprocess
 import difflib
 from pathlib import Path
@@ -23,8 +24,8 @@ from .config import CONFIG_PATH, ensure_config, load_config
 from .explain import explain_failure
 from .project import ProjectCache
 from . import dirs, stats
-from .defaults import BUILTINS, COMMAND_HINTS
-from .flags import explain_flags
+from .defaults import BUILTINS, COMMAND_HINTS, EVERYDAY
+from .flags import MAX_LENGTH, explain_flags
 from .personalization import (
     LEARNING_PATH,
     PersonalizationStore,
@@ -33,13 +34,14 @@ from .personalization import (
     is_sensitive_command,
 )
 from .safety import risk_reason
+from .subcommands import SUBCOMMANDS
 
 HISTORY_PATH = Path.home() / ".local" / "share" / "smartsh" / "history"
 WELCOME_MARKER = HISTORY_PATH.parent / "welcome_shown"
 
 WELCOME = """Welcome to smartsh. Three things to know:
   - Type 'help' to see the built-ins.
-  - Press Ctrl+Space for suggestions.
+  - Press Tab or Ctrl+Space for suggestions, then Enter to pick one.
   - Type 'exit' to leave."""
 
 
@@ -67,8 +69,9 @@ class SmartCompleter(Completer):
         suggestions = self.shell.rank_candidates(typed.strip())
         replace_len = len(typed)  # all of it, trailing space included: "git " + "git status" is one command
         for suggestion in suggestions:
-            source = self.shell.suggestion_source(suggestion)
-            yield Completion(suggestion, start_position=-replace_len, display_meta=source or "")
+            yield Completion(
+                suggestion, start_position=-replace_len, display_meta=self.shell.suggestion_note(suggestion)
+            )
 
 
 class SmartShell:
@@ -124,6 +127,30 @@ class SmartShell:
     def suggestion_source(self, suggestion: str) -> str | None:
         return self._folder_sources.get(suggestion)
 
+    def suggestion_note(self, suggestion: str) -> str:
+        """What the menu says beside a suggestion: what it does, and where it comes from."""
+        meaning = COMMAND_HINTS.get(suggestion) or BUILTINS.get(suggestion, "").lower()
+        return ", ".join(part for part in (meaning, self.suggestion_source(suggestion)) if part)
+
+    def _tidy(self, query: str, ranked: list[str]) -> list[str]:
+        """Keep what continues the typed text, and put everyday commands before obscure ones."""
+        q = query.strip().lower()
+        starts = [cmd for cmd in ranked if cmd.lower().startswith(q)]
+        if q and starts:
+            ranked = starts
+        elif " " in q:  # nothing continues it: only offer a likely typo fix, `git stauts`
+            ranked = [cmd for cmd in ranked if difflib.SequenceMatcher(None, cmd, q).ratio() >= 0.75]
+        hints = list(COMMAND_HINTS)
+
+        def place(cmd: str) -> tuple[int, int]:
+            if self.learning_store.times_used(cmd):
+                return 0, 0
+            if cmd in EVERYDAY:
+                return 1, EVERYDAY[cmd]
+            return (1, len(EVERYDAY) + hints.index(cmd)) if cmd in COMMAND_HINTS else (2, 0)
+
+        return sorted(ranked, key=place)
+
     def rank_candidates(self, query: str) -> list[str]:
         """What you use in this folder, then the folder's own commands, then everything else ranked."""
         top_n = int(self.cfg.get("learning_top_n", 12))
@@ -138,17 +165,20 @@ class SmartShell:
             sources.setdefault(cmd, source)
         first = list(sources)
 
+        words = query.split()
+        tool = words[0] if words else ""
+        candidates = [*self.command_cache, *(f"{tool} {name}" for name in sorted(SUBCOMMANDS.get(tool, ())))]
         if learning:
             rest = self.learning_store.rank(
                 query=query,
-                candidates=[*self.command_cache, *self.learning_store.learned_commands()],
+                candidates=[*candidates, *self.learning_store.learned_commands()],
                 cwd=cwd,
                 previous_base=self.last_successful_base,
-                top_n=top_n,
+                top_n=len(candidates),  # cut after sorting, below
             )
         else:
-            rest = [cmd for cmd in self.command_cache if not query or query in cmd]
-        rest = [cmd for cmd in rest if cmd not in sources]
+            rest = [cmd for cmd in candidates if not query or query in cmd]
+        rest = self._tidy(query, [cmd for cmd in rest if cmd not in sources])[:top_n]
         for cmd in rest:
             used = self.learning_store.times_used(cmd) if learning else 0
             if used:
@@ -202,7 +232,9 @@ class SmartShell:
 
         if stripped in BUILTINS:
             return BUILTINS[stripped].lower()
-        flags = explain_flags(stripped)
+        # prompt_toolkit hides a hint that would touch the typed text, so fit it into what is left
+        room = shutil.get_terminal_size().columns - len(f"smartsh {Path.cwd().name} > ") - len(line) - 3
+        flags = explain_flags(stripped, min(room, MAX_LENGTH))
         if flags:
             return flags
         if first == "j":

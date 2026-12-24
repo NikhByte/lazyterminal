@@ -168,15 +168,25 @@ class ErrorTextTests(unittest.TestCase):
 class FlagTests(unittest.TestCase):
     def test_flags(self) -> None:
         for line, expected in (
-            ("tar -xzvf a.tgz", "extract, gzip, list files, archive file"),
-            ("tar xzf a.tgz", "extract, gzip, archive file"),
-            ("ls -la | grep -rin foo", "search folders, ignore case, line numbers"),
-            ("git commit -am 'x -z'", "all tracked changes, message"),
-            ("head -n10 f", "number of lines"),
+            ("tar -xzvf a.tgz", "x = unpack, z = gzip (.gz), v = show each file, f = archive name next"),
+            ("tar xzf a.tgz", "x = unpack, z = gzip (.gz), f = archive name next"),
+            ("ls -la | grep -rin foo", "r = search folders, i = ignore case, n = line numbers"),
+            ("git commit -am 'x -z'", "a = all tracked changes, m = message"),
+            ("head -n10 f", "n = number of lines"),
+            ("git push --force", "--force = overwrite the remote"),
             ("find . -name x", None), ("tar -", None), ("ls", None), ("ls --", None),
         ):
             with self.subTest(line=line):
                 self.assertEqual(explain_flags(line), expected)
+
+
+    def test_a_short_hint_ends_at_a_comma(self) -> None:
+        self.assertEqual(explain_flags("tar -xzvf a.tgz", 35), "x = unpack, z = gzip (.gz), ...")
+
+    def test_explain_lists_the_flags(self) -> None:
+        code, out = run_cli(["explain", "tar", "-xzvf", "a.tgz"])[:2]
+        self.assertEqual(code, 0)
+        self.assertRegex(out, r"-x +unpack\n +-z +gzip")
 
 
 class DirsTests(unittest.TestCase):
@@ -274,23 +284,23 @@ class FixCommandTests(unittest.TestCase):
 
     def _fix_connect(self, answer: bool, confirm: bool = True):
         out = io.StringIO()
-        cfg = {**integration.ensure_config(), "confirm_guesses": confirm, "custom_commands": ["aconnect"]}
+        cfg = {**integration.ensure_config(), "confirm_guesses": confirm, "custom_commands": ["unzip"]}
         with patch.object(integration, "_ask_tty", return_value=answer) as ask, patch.object(
             integration, "ensure_config", return_value=cfg
         ), patch.object(integration, "discover_path_commands", return_value=set()), patch.object(
-            integration.shutil, "which", return_value="/usr/bin/aconnect"
+            integration.shutil, "which", return_value="/usr/bin/unzip"
         ), redirect_stdout(out), redirect_stderr(io.StringIO()):
-            return integration.fix_main(["--", "connect", "a b"]), out.getvalue().strip(), ask
+            return integration.fix_main(["--", "unzpi", "a b"]), out.getvalue().strip(), ask
 
     def test_a_guess_asks_first(self) -> None:
         code, out, ask = self._fix_connect(answer=False)
         self.assertEqual((code, out), (1, ""))
-        self.assertIn("Did you mean: aconnect 'a b'", ask.call_args.args[0])
-        self.assertEqual(self._fix_connect(answer=True)[:2], (0, "aconnect 'a b'"))
+        self.assertIn("Did you mean: unzip 'a b'", ask.call_args.args[0])
+        self.assertEqual(self._fix_connect(answer=True)[:2], (0, "unzip 'a b'"))
 
     def test_asking_about_guesses_can_be_switched_off(self) -> None:
         code, out, ask = self._fix_connect(answer=False, confirm=False)
-        self.assertEqual((code, out), (0, "aconnect 'a b'"))
+        self.assertEqual((code, out), (0, "unzip 'a b'"))
         ask.assert_not_called()
 
 
@@ -405,10 +415,10 @@ class ShellTests(unittest.TestCase):
         self.assertIn("Risky commands not run  1", stats.report(path=stats.STATS_PATH))
 
     def test_a_guess_asks_and_a_known_typo_does_not(self) -> None:
-        with patch.object(shell_mod.SmartShell, "_build_command_cache", return_value=["aconnect", "git"]):
-            out = self._run_lines("connect\rnconnect\rygti status\rexit\r")
+        with patch.object(shell_mod.SmartShell, "_build_command_cache", return_value=["unzip", "git"]):
+            out = self._run_lines("unzpi\rnunzpi\rygti status\rexit\r")
         ran = [line for line in out.splitlines() if line.startswith("RAN")]
-        self.assertEqual(ran, ["RAN connect", "RAN aconnect", "RAN git status"])
+        self.assertEqual(ran, ["RAN unzpi", "RAN unzip", "RAN git status"])
 
     def test_sensitive_command_needs_a_repeat_and_a_yes(self) -> None:
         out = self._run_lines("echo password\recho password\ryexit\r")
@@ -430,8 +440,18 @@ class ShellTests(unittest.TestCase):
         self.assertIn("ls -la", self.history.read_text(encoding="utf-8"))
         self.assertIn("ssh mycompany-box", history.get_strings())
 
+    def test_menu_shows_what_continues_the_line_and_says_what_it_does(self) -> None:
+        with patch.object(self.shell, "folder_suggestions", return_value=[]):
+            self.shell.command_cache = ["pip install", "git", "gawk", "gapplication", "smartsh set", "grep"]
+            self.assertEqual(self.shell.rank_candidates("git st")[:2], ["git status", "git stash"])
+            self.assertTrue(all(c.startswith("git st") for c in self.shell.rank_candidates("git st")))
+            self.assertEqual(self.shell.rank_candidates("g")[:2], ["git", "grep"])
+            self.assertEqual(self.shell.rank_candidates("git stauts")[0], "git status")
+            self.assertEqual(self.shell.rank_candidates("git commit -m hello"), [])
+        self.assertEqual(self.shell.suggestion_note("git status"), "show repo status")
+
     def test_flag_hint_and_odd_folder_names(self) -> None:
-        self.assertIn("extract", self.shell._short_command_explanation("tar -xzf a.tgz"))
+        self.assertIn("x = unpack", self.shell._short_command_explanation("tar -xzf a.tgz"))
         odd = self.root / "a <b> & c"
         odd.mkdir()
         os.chdir(odd)

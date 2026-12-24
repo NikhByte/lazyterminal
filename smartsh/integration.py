@@ -14,10 +14,12 @@ import shutil
 import sys
 from pathlib import Path
 
-from .autocorrect import is_guess, maybe_autocorrect
+from .autocorrect import is_guess, join_words, maybe_autocorrect
 from .config import ensure_config
 from .errors import explain_error_text
+from .defaults import COMMAND_HINTS
 from .explain import explain_failure
+from .flags import flag_meanings
 from .packages import install_command
 from .personalization import discover_path_commands, is_sensitive_command
 from .safety import risk_reason
@@ -156,13 +158,17 @@ def fix_main(args: list[str]) -> int:
     cfg = ensure_config()
     if not cfg.get("autocorrect_enabled", True):
         return 1
+    typed = " ".join(args)
     head = args[0]
-    fixed_head, reason = maybe_autocorrect(
-        head,
-        cfg.get("typo_map", {}),
-        sorted(set(cfg.get("custom_commands", [])) | discover_path_commands()),
-        float(cfg.get("autocorrect_threshold", 0.78)),
-    )
+    known = sorted(set(cfg.get("custom_commands", [])) | discover_path_commands())
+    joined = join_words(head, args[1], known) if len(args) > 1 else None
+    if joined:
+        fixed_head, reason = joined, f"joined '{head} {args[1]}' -> '{joined}'"
+        args = args[1:]  # the second word is now part of the command
+    else:
+        fixed_head, reason = maybe_autocorrect(
+            head, cfg.get("typo_map", {}), known, float(cfg.get("autocorrect_threshold", 0.78))
+        )
     if fixed_head == head:
         install = install_command(head)
         if install:
@@ -190,7 +196,7 @@ def fix_main(args: list[str]) -> int:
         if risky:
             stats.record("stopped", stats.command_label(line), cfg)
         return 1
-    stats.record("fixed", stats.fix_label(" ".join(args), line), cfg)
+    stats.record("fixed", stats.fix_label(typed, line), cfg)
     print(line)
     return 0
 
@@ -215,6 +221,13 @@ def explain_main(args: list[str]) -> int:
 
 def _explain_text(text: str) -> int:
     found = explain_error_text(text)
+    flags = [] if found else flag_meanings(text)
+    if flags:
+        tool = text.split()[0]
+        print(f"{tool}: {COMMAND_HINTS[tool]}" if tool in COMMAND_HINTS else tool)
+        for flag, meaning in flags:
+            print(f"  {flag if flag.startswith('-') else '-' + flag:<8} {meaning}")
+        return 0
     if not found:
         print("explain: Not an error smartsh knows. Try the line that starts with 'error' or names the problem.")
         return 1
