@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping. smartsh is a small project (about 1,000 lines of Python), so most changes are small.
+Thanks for helping. smartsh is a small project (under 3,000 lines of Python), so most changes are small.
 
 ## Set up
 
@@ -29,7 +29,7 @@ All tests should pass before and after your change. CI runs them on Python 3.10 
 | `smartsh/project.py` | Commands suggested for the current folder |
 | `smartsh/dirs.py`, `smartsh/stats.py` | `j` and `smartsh stats` |
 | `smartsh/shell.py` | The interactive shell |
-| `smartsh/integration.py` | `smartsh init`, `fix` and `explain` for bash and zsh |
+| `smartsh/integration.py` | `smartsh init`, `fix` and `explain` for bash, zsh and fish |
 | `smartsh/doctor.py` | `smartsh doctor` |
 | `tests/` | Unit tests and a smoke test |
 
@@ -38,6 +38,8 @@ All tests should pass before and after your change. CI runs them on Python 3.10 
 - **Add a typo** to `DEFAULT_TYPO_MAP` in `smartsh/defaults.py`.
 - **Add a hint** for a tool to `COMMAND_HINTS` in `smartsh/defaults.py`.
 - **Add an explanation** for a tool's failures in `smartsh/explain.py`, with a case in `tests/test_cli_doctor.py`.
+- **Add an error message** to `smartsh/errors.py`, a **flag** to `smartsh/flags.py` or an **install name** to
+  `smartsh/packages.py`, with a case in `tests/test_new_tools.py`.
 - Look for issues labelled [good first issue](https://github.com/NikhByte/lazyterminal/labels/good%20first%20issue).
 
 ## Ground rules
