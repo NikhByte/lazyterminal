@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping. smartsh is a small project (under 3,000 lines of Python), so most changes are small.
+Thanks for helping. smartsh is a small project (under 5,000 lines of Python), so most changes are small.
 
 ## Set up
 
@@ -26,6 +26,7 @@ All tests should pass before and after your change. CI runs them on Python 3.10 
 | `smartsh/flags.py` | Flag meanings for the hint on the right |
 | `smartsh/packages.py` | Install commands for missing programs |
 | `smartsh/safety.py` | Which commands ask first, and why |
+| `smartsh/preview.py` | What a risky `rm` or `git clean` would delete |
 | `smartsh/project.py` | Commands suggested for the current folder |
 | `smartsh/dirs.py`, `smartsh/stats.py` | `j` and `smartsh stats` |
 | `smartsh/shell.py` | The interactive shell |

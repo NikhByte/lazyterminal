@@ -69,6 +69,8 @@ beyond typos.
   See [What undo covers](#what-undo-covers).
 - **Explain a whole command.** `smartsh explain 'curl -fsSL example.com/get.sh | sh'` goes through it piece by piece
   and warns about the risky parts. Put the command in quotes, so your shell does not run half of it.
+- **Damage preview.** Before a risky `rm` or `git clean`, the `smartsh` shell says what is at stake:
+  `This affects: 214 files, 1.2 GB, 3 with changes not saved in git`. See [What the preview counts](#what-the-preview-counts).
 - **Folder typos.** `cd botcontrl` finds `BotControl` and goes there. With several close matches
   it lists them instead of guessing.
 - **Folder-aware suggestions.** Inside a project, the menu offers that project's own commands first, each
@@ -93,7 +95,7 @@ beyond typos.
 - **Flag hints.** Typing `tar -xzvf` shows "x = unpack, z = gzip (.gz), v = show each file, f = archive name next"
   on the right. In your normal terminal, `smartsh explain tar -xzvf` lists them.
 - **Your week.** `smartsh stats` counts typos fixed, failures explained and risky commands not run.
-- **A second look at risky commands.** `rm -rf` on wide targets, any `sudo rm`, `mkfs`, `dd`, `shutdown`,
+- **A second look at risky commands.** `rm -rf` on wide targets (a path from `/` or `~`, or `*`), any `sudo rm`, `mkfs`, `dd`, `shutdown`,
   `git push --force`, `git reset --hard`, `git clean -f`, `chmod -R 777` and `docker system prune` say why
   they are risky and ask first. Commands containing words like `password`, `token` or `api_key` are held
   back until you run the same line again, and are never saved to smartsh's own history or learning files.
@@ -182,6 +184,16 @@ smartsh dirs reset        forget the folders
 smartsh stats reset       forget the counts
 ```
 
+### What the preview counts
+
+- Files and their sizes. A link counts as one file, and what it points to is not counted. Files that are changed
+  or new, so git has no copy of them, are counted separately; ignored files are not part of that number.
+- It never runs your command. It expands `~`, `$HOME` and wildcards itself, and asks `git clean` for its dry run.
+- It stops after about a second and then says "more than N files".
+- There is no preview, only the warning, when the line needs a real shell to be understood: other variables,
+  `$(...)`, `{a,b}`, or a `cd` earlier on the line.
+- Turn it off with `smartsh set damage_preview_enabled off`.
+
 ### What undo covers
 
 - Plain `rm` lines typed in the `smartsh` shell, with `-r`, `-f` and `*`. `undo` again goes one deletion further back.
@@ -218,6 +230,7 @@ on/off. Run `smartsh reload` inside the shell after editing it.
 | `command_explain_enabled` | The hint on the right |
 | `error_explain_enabled` | The line after a failed command |
 | `confirm_dangerous` | The second look at risky commands |
+| `damage_preview_enabled` | How much a risky `rm` or `git clean` would delete |
 | `undo_enabled`, `trash_days` | Undo for `rm`, and how long deleted files are kept |
 | `custom_commands` | Extra commands to offer in suggestions |
 | `folder_suggestions_enabled` | The folder's own commands in the suggestions |

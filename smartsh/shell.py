@@ -22,6 +22,7 @@ from prompt_toolkit.shortcuts import confirm
 from .autocorrect import is_guess, maybe_autocorrect
 from .config import CONFIG_PATH, ensure_config, load_config
 from .explain import explain_failure
+from .preview import preview
 from .project import ProjectCache
 from . import dirs, howto, stats, trash
 from .defaults import BUILTINS, COMMAND_HINTS, EVERYDAY
@@ -569,6 +570,9 @@ class SmartShell:
             reason = risk_reason(line) if self.cfg.get("confirm_dangerous", True) else None
             if reason:
                 print(f"Careful: {reason}.")
+                affected = preview(line) if self.cfg.get("damage_preview_enabled", True) else None
+                if affected:
+                    print(f"This affects: {affected}")
                 if not self._ask("Run it anyway?"):
                     print("Command canceled.")
                     stats.record("stopped", stats.command_label(line), self.cfg)

@@ -42,7 +42,7 @@ def run_cli(args, stdin=""):
 class SafetyTests(unittest.TestCase):
     def test_risky(self) -> None:
         for line in (
-            "rm -rf /", "rm -rf /tmp/x", "rm -r -f ~", "sudo rm file", "sudo rm -rf dir", "cd x && rm -rf *",
+            "rm -rf /", "rm -rf /tmp/x", "rm -rf ~/Documents", "rm -r $HOME/x", "rm -r -f ~", "sudo rm file", "sudo rm -rf dir", "cd x && rm -rf *",
             "git push --force", "git push -f origin main", "git push origin +main", "git -C repo reset --hard",
             "git clean -fd", "chmod -R 777 .", "docker system prune -af", "docker volume prune",
             "sudo -u root mkfs.ext4 /dev/sda1", "dd if=a of=b", "dd of=/dev/sda", "ls; shutdown now", "/sbin/reboot",
