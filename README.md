@@ -60,7 +60,8 @@ beyond typos.
 ## What it does
 
 - **Autocorrect.** `gti status` runs as `git status`. Other unknown command names are matched
-  against what is installed, and smartsh asks before it runs such a guess: `Did you mean: uname -s`.
+  against what is installed, and smartsh asks before it runs such a guess: `Did you mean: uname -s`
+  (turn the question off with `smartsh set confirm_guesses off`).
   You can add your own corrections in the config; those run without asking.
 - **Folder typos.** `cd botcontrl` finds `BotControl` and goes there. With several close matches
   it lists them instead of guessing.
@@ -176,7 +177,19 @@ If `learning.json` is damaged or from an unknown version, smartsh starts again f
 
 ## Config
 
-The file is `~/.config/smartsh/config.json`. Run `smartsh reload` inside the shell after editing.
+Everything is optional. List the on/off settings, or change one:
+
+```text
+smartsh set                         list them
+smartsh set confirm_guesses off     run guessed corrections without asking
+smartsh set confirm_guesses on      ask again
+```
+
+A change counts at once in your normal terminal and in the `smartsh` shell you typed it in. Other open
+`smartsh` shells need `smartsh reload`.
+
+The file behind it is `~/.config/smartsh/config.json`, which also holds the settings below that are not
+on/off. Run `smartsh reload` inside the shell after editing it.
 
 | Key | Does |
 |---|---|

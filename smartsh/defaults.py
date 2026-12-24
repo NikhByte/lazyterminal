@@ -134,6 +134,7 @@ BUILTINS = {
     "smartsh stats": "What smartsh did for you this week",
     "smartsh explain": "Explain an exit code or an error message",
     "smartsh doctor": "Check the installation",
+    "smartsh set": "List the on/off settings, or change one",
     "smartsh config": "Print config file location",
     "smartsh reload": "Reload command cache",
     "smartsh learning status": "Show personalization status",

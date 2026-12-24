@@ -264,13 +264,15 @@ class SmartShell:
         if words[:1] == ["j"]:
             self._jump(words[1:])
             return True
-        if words[:1] == ["smartsh"] and words[1:2] and words[1] in {"dirs", "stats", "explain", "doctor"}:
+        if words[:1] == ["smartsh"] and words[1:2] and words[1] in {"dirs", "stats", "explain", "doctor", "set"}:
             from .cli import main as cli_main
 
             try:
                 cli_main(shlex.split(line)[1:])
             except ValueError:  # an open quote in a pasted error message
                 cli_main(words[1:])
+            if words[1] == "set":  # takes effect right away in this shell
+                self.cfg = {**load_config(), **self.overrides}
             return True
         if line == "smartsh here":
             self._describe_folder()

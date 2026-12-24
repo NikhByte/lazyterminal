@@ -14,7 +14,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-from smartsh import dirs, integration, packages, stats, subcommands
+from smartsh import config, dirs, integration, packages, settings, stats, subcommands
 from smartsh.autocorrect import maybe_autocorrect
 from smartsh.cli import main
 from smartsh.defaults import SHELL_WORDS
@@ -292,6 +292,45 @@ class FixCommandTests(unittest.TestCase):
         code, out, ask = self._fix_connect(answer=False, confirm=False)
         self.assertEqual((code, out), (0, "aconnect 'a b'"))
         ask.assert_not_called()
+
+
+class SettingsTests(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = Path(tmp.name) / "config.json"
+        for name, value in (("CONFIG_DIR", self.path.parent), ("CONFIG_PATH", self.path)):
+            p = patch.object(config, name, value)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_every_on_off_setting_is_listed(self) -> None:
+        switches = {k for k, v in config.default_config().items() if isinstance(v, bool)}
+        self.assertEqual(set(settings.SWITCHES), switches)
+        self.assertRegex(run_cli(["set"])[1], r"confirm_guesses +on ")
+
+    def test_switch_off_and_on_keeps_the_rest(self) -> None:
+        self.path.write_text(json.dumps({"typo_map": {"zz": "ls"}, "learning_top_n": 5}), encoding="utf-8")
+        self.assertEqual(run_cli(["set", "confirm_guesses", "off"])[0], 0)
+        saved = json.loads(self.path.read_text(encoding="utf-8"))
+        self.assertEqual((saved["confirm_guesses"], saved["learning_top_n"], saved["typo_map"]["zz"]), (False, 5, "ls"))
+        run_cli(["set", "confirm_guesses", "ON"])
+        self.assertTrue(config.load_config()["confirm_guesses"])
+
+    def test_wrong_name_or_value_changes_nothing(self) -> None:
+        run_cli(["set"])
+        before = self.path.read_text(encoding="utf-8")
+        for args in (["set", "nope", "off"], ["set", "confirm_guesses"], ["set", "confirm_guesses", "maybe"],
+                     ["set", "learning_top_n", "off"]):
+            self.assertEqual(run_cli(args)[0], 2, args)
+        self.assertEqual(self.path.read_text(encoding="utf-8"), before)
+
+    @unittest.skipIf(shell_mod is None, "prompt_toolkit not installed")
+    def test_the_open_shell_follows_at_once(self) -> None:
+        shell = shell_mod.SmartShell()
+        with patch.object(shell_mod, "load_config", config.load_config), redirect_stdout(io.StringIO()):
+            shell._run_builtin("smartsh set confirm_guesses off")
+        self.assertFalse(shell.cfg["confirm_guesses"])
 
 
 @unittest.skipIf(shell_mod is None, "prompt_toolkit not installed")

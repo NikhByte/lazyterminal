@@ -1,0 +1,42 @@
+"""`smartsh set`: turn features on and off without editing the config file."""
+
+from __future__ import annotations
+
+import json
+import sys
+
+from . import config
+
+# the on/off keys of config.json, in the order they are listed
+SWITCHES = {
+    "autocorrect_enabled": "fix typos before they run",
+    "confirm_guesses": "ask before running a guessed correction",
+    "confirm_dangerous": "ask before risky commands",
+    "command_explain_enabled": "show the hint on the right",
+    "error_explain_enabled": "explain failed commands",
+    "folder_suggestions_enabled": "suggest the folder's own commands",
+    "folder_jump_enabled": "count folders for j",
+    "stats_enabled": "count for smartsh stats",
+    "learning_enabled": "rank suggestions by what you use",
+}
+VALUES = {"on": True, "off": False}
+
+
+def set_main(args: list[str]) -> int:
+    cfg = config.ensure_config()
+    if not args:
+        for name, meaning in SWITCHES.items():
+            print(f"  {name:<27} {'on' if cfg.get(name, True) else 'off':<4} {meaning}")
+        print("Change one with, for example: smartsh set confirm_guesses off")
+        return 0
+    if len(args) != 2 or args[0] not in SWITCHES or args[1].lower() not in VALUES:
+        if args[0] not in SWITCHES:
+            print(f"smartsh: no setting called '{args[0]}'. List them with: smartsh set", file=sys.stderr)
+        else:
+            print(f"usage: smartsh set {args[0]} on|off", file=sys.stderr)
+        return 2
+    name, value = args[0], args[1].lower()
+    cfg[name] = VALUES[value]
+    config.CONFIG_PATH.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
+    print(f"Turned {value}: {SWITCHES[name]} ({name})")
+    return 0

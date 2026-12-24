@@ -18,6 +18,7 @@ USAGE = """usage: smartsh [--no-explain] [--help] [--version] [command]
   explain "MESSAGE"     explain an error message (use - to read it from a pipe)
   dirs                  list the folders you use most (j NAME jumps to one); dirs reset forgets them
   stats [DAYS]          what smartsh did for you this week; stats reset forgets it
+  set [NAME on|off]     list the on/off settings, or change one: smartsh set confirm_guesses off
   --version             print the version
 """
 
@@ -58,6 +59,10 @@ def main(argv: list[str] | None = None) -> int:
         from .stats import stats_main
 
         return stats_main(args[1:])
+    if args[0] == "set":
+        from .settings import set_main
+
+        return set_main(args[1:])
     print(f"smartsh: unknown option '{args[0]}'\n", file=sys.stderr)
     print(USAGE, end="", file=sys.stderr)
     return 2
