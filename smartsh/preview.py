@@ -22,6 +22,14 @@ from .safety import strip_prefixes
 TIME_LIMIT = 1.0
 COUNT_SHARE = 0.6  # of the time limit; the rest is for asking git
 MAX_REPOS = 5  # nested repositories to look into
+MAX_NAMES = 3  # ignored files to mention by name
+# ignored by git and easy to make again, so not worth a mention
+_MADE_AGAIN = set(
+    "node_modules bower_components .venv venv __pycache__ .pytest_cache .mypy_cache .ruff_cache .tox .nox .eggs htmlcov "
+    ".coverage coverage dist build out target .next .nuxt .svelte-kit .turbo .parcel-cache .cache .gradle .DS_Store "
+    "Thumbs.db tmp temp log logs".split()
+)
+_MADE_AGAIN_ENDINGS = (".log", ".pyc", ".pyo", ".o", ".obj", ".so", ".a", ".class", ".tmp", ".swp", ".tsbuildinfo", ".egg-info")
 _MOVES_ON = {"cd", "pushd", "popd", "source", ".", "eval", "exec", "set", "shopt", "unset", "export", "alias"}
 _HOME = re.compile(r"\$HOME(?![A-Za-z0-9_])|\$\{HOME\}")
 
@@ -38,6 +46,7 @@ class _Found:
     complete: bool = False
     git_checked: bool = True
     unsaved: int | None = None
+    ignored: list[str] = field(default_factory=list)  # git has no copy of these either
     repos: list[str] = field(default_factory=list)
     stop: threading.Event = field(default_factory=threading.Event)
 
@@ -279,8 +288,15 @@ def _repo_of(path: str) -> str | None:
         folder = os.path.dirname(folder)
 
 
-def _unsaved(targets: list[str], nested: list[str], deadline: float) -> tuple[int | None, bool]:
-    """Files among the targets that are changed or new, so git has no copy of them. None outside git."""
+def _easily_made_again(name: str) -> bool:
+    return any(part in _MADE_AGAIN or part.endswith(_MADE_AGAIN_ENDINGS) for part in name.split("/"))
+
+
+def _unsaved(targets: list[str], nested: list[str], deadline: float) -> tuple[int | None, bool, list[str]]:
+    """Files among the targets that are changed or new, so git has no copy of them. None outside git.
+
+    Then whether git answered in time, and what it ignores (such as .env), without what is easily made again.
+    """
     by_repo: dict[str, list[str]] = {}
     owners: dict[str, str | None] = {}
     for path in targets:
@@ -292,16 +308,23 @@ def _unsaved(targets: list[str], nested: list[str], deadline: float) -> tuple[in
     for repo in nested:
         by_repo.setdefault(repo, ["."])
     if not by_repo:
-        return None, True
+        return None, True, []
     total, checked = 0, True
+    ignored: list[str] = []
     for repo, paths in by_repo.items():
         if os.path.join(repo, ".git") in targets:
             continue
-        out, ok = _git(["status", "--porcelain", "-z", "--no-renames", "-uall", "--", *paths], repo, deadline)
+        out, ok = _git(["status", "--porcelain", "-z", "--no-renames", "-uall", "--ignored=matching", "--", *paths], repo, deadline)
         checked = checked and ok
-        # "XY name"; a file that is already gone (D) cannot be lost again
-        total += sum(1 for item in out.split(b"\0") if len(item) > 3 and b"D" not in item[:2] and not item.endswith(b"/"))
-    return total, checked
+        for item in out.split(b"\0"):  # "XY name"
+            if item.startswith(b"!! "):
+                name = os.fsdecode(item[3:])
+                if not _easily_made_again(name):
+                    ignored.append(name)
+            # a file that is already gone (D) cannot be lost again
+            elif len(item) > 3 and b"D" not in item[:2] and not item.endswith(b"/"):
+                total += 1
+    return total, checked, ignored
 
 
 def _plural(count: int, one: str) -> str:
@@ -329,6 +352,10 @@ def _summary(found: _Found) -> str:
         text += ", git changes not checked"
     elif found.unsaved:
         text += f", {found.unsaved:,} with changes not saved in git"
+    if found.ignored:
+        names = ", ".join(name.encode("utf-8", "replace").decode() for name in found.ignored[:MAX_NAMES])
+        more = len(found.ignored) - MAX_NAMES
+        text += f". Git ignores and has no copy of: {names}{f' and {more:,} more' if more > 0 else ''}"
     return text
 
 
@@ -357,8 +384,9 @@ def _look(commands: list[list[_Word]], found: _Found, start: float, limit: float
         return False
     removed = _top_level(removed)
     complete = _count(_top_level([*removed, *cleaned]), found, start + limit * COUNT_SHARE)
-    # everything git clean removes is new to git, so only rm needs the question
-    found.unsaved, found.git_checked = _unsaved(removed, found.repos if removed else [], start + limit)
+    found.unsaved, found.git_checked, found.ignored = _unsaved(removed, found.repos if removed else [], start + limit)
+    if cleaned:  # everything git clean removes is new to git, so only the ignored files are worth a word
+        found.ignored += [name for name in _unsaved(cleaned, [], start + limit)[2] if name not in found.ignored]
     found.complete = complete and listed
     return True
 

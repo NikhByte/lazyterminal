@@ -104,9 +104,12 @@ beyond typos.
   on the right. In your normal terminal, `smartsh explain tar -xzvf` lists them.
 - **Your week.** `smartsh stats` counts typos fixed, failures explained and risky commands not run.
 - **A second look at risky commands.** `rm -rf` on wide targets (a path from `/` or `~`, or `*`), any `sudo rm`, `mkfs`, `dd`, `shutdown`,
-  `git push --force`, `git reset --hard`, `git clean -f`, `chmod -R 777` and `docker system prune` say why
-  they are risky and ask first. Commands containing words like `password`, `token` or `api_key` are held
-  back until you run the same line again, and are never saved to smartsh's own history or learning files.
+  `git push --force`, `git reset --hard`, `git clean -f`, `git checkout .`, `git restore .`, `git stash drop`,
+  `find ... -delete`, `chmod -R 777` and `docker system prune` say why they are risky and ask first.
+- **Passwords and keys stay out of the files.** Commands containing words like `password`, `token` or `api_key`,
+  or a password or key itself (`curl -u me:pw`, `mysql -pX`, `https://me:key@host`, `Authorization: Bearer ...`),
+  are held back until you run the same line again, and are never saved to smartsh's own history or learning files.
+  It knows the common forms, not every possible one. A variable, as in `mysql -p"$PW"`, is always the safer way.
   In your normal terminal only commands that smartsh fixed are
   checked; it does not watch what you type correctly.
 
@@ -271,7 +274,9 @@ search: docker
 ### What the preview counts
 
 - Files and their sizes. A link counts as one file, and what it points to is not counted. Files that are changed
-  or new, so git has no copy of them, are counted separately; ignored files are not part of that number.
+  or new, so git has no copy of them, are counted separately.
+- Files that git ignores, such as `.env`, are named, because git has no copy of those either. What is easily made
+  again (`node_modules`, `dist`, `*.log` and the like) is left out.
 - It never runs your command. It expands `~`, `$HOME` and wildcards itself, and asks `git clean` for its dry run.
 - It stops after about a second and then says "more than N files".
 - There is no preview, only the warning, when the line needs a real shell to be understood: other variables,

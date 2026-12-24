@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterable
 
+from .private import holds_secret
 from .storage import DATA_DIR, read_json, update_json
 
 SCHEMA_VERSION = 1
@@ -74,6 +75,9 @@ def extract_base_command(line: str) -> str:
 
 
 def is_sensitive_command(line: str, denylist_patterns: Iterable[str]) -> bool:
+    """Whether the line matches a denylist pattern, or contains a password or key by its shape."""
+    if holds_secret(line):
+        return True
     lowered = line.lower()
     for pattern in denylist_patterns:
         if not pattern:

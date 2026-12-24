@@ -12,6 +12,7 @@ import subprocess
 from pathlib import Path
 
 from .packages import install_command
+from .safety import pipe_end, strip_prefixes
 from .subcommands import SUBCOMMANDS, fix_subcommand
 
 CURL_CODES = {
@@ -75,6 +76,9 @@ def explain_failure(line: str, returncode: int, cwd: str | None = None) -> str:
     if returncode == 0:
         return "Command completed successfully."
 
+    last = pipe_end(line)  # `cat file | grep x`: the exit code is grep's
+    if last:
+        line = shlex.join(strip_prefixes(last)[0])
     cmd = _first_word(line)
 
     if returncode < 0:

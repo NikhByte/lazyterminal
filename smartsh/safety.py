@@ -18,22 +18,47 @@ _SUDO_WITH_VALUE = {"-u", "-g", "-h", "-p", "-C", "-T", "--user", "--group"}
 _GIT_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree"}
 
 
-def split_commands(line: str) -> list[list[str]]:
-    """The words of each command on the line; quotes are respected."""
+def _words(line: str) -> list[str]:
+    """Words and separators; quotes are respected."""
     try:
         lexer = shlex.shlex(line, posix=True, punctuation_chars=True)
         lexer.whitespace_split = True
         lexer.commenters = ""
-        words = list(lexer)
+        return list(lexer)
     except ValueError:  # an open quote: fall back to plain words
-        words = line.split()
+        return line.split()
+
+
+def split_commands(line: str) -> list[list[str]]:
+    """The words of each command on the line."""
     commands: list[list[str]] = [[]]
-    for word in words:
+    for word in _words(line):
         if _SEPARATORS.match(word):
             commands.append([])
         else:
             commands[-1].append(word)
     return [c for c in commands if c]
+
+
+def pipe_end(line: str) -> list[str] | None:
+    """The words of the last command of a pipe, whose exit code is the one the shell reports. None without a pipe.
+
+    After `;` only the last part counts. With && and || the first part is taken, because the code does not say
+    which part it came from.
+    """
+    parts: list[list[list[str]]] = [[[]]]  # joined by && or ||, each a list of piped commands
+    for word in _words(line):
+        if not _SEPARATORS.match(word):
+            parts[-1][-1].append(word)
+        elif word in {"|", "|&"}:
+            parts[-1].append([])
+        elif word in {"&&", "||"}:
+            parts.append([[]])
+        elif word in {";", "&"}:
+            parts = [[[]]]
+        else:
+            return None  # brackets and the like
+    return parts[0][-1] or None if len(parts[0]) > 1 else None
 
 
 def strip_prefixes(words: list[str]) -> tuple[list[str], bool]:
@@ -51,6 +76,9 @@ def strip_prefixes(words: list[str]) -> tuple[list[str], bool]:
         else:
             break
     return words, sudo
+
+
+_GIT_EVERYTHING = {".", "./", "..", "../", "*", "./*", ":/", ":"}  # paths that mean the whole folder or project
 
 
 def _short_flags(words: list[str]) -> set[str]:
@@ -72,7 +100,29 @@ def _git_reason(words: list[str]) -> str | None:
         return "this throws away uncommitted changes for good"
     if sub == "clean" and ("--force" in args or "f" in _short_flags(args)):
         return "this deletes untracked files for good"
+    asks_itself = "p" in _short_flags(args) or "--patch" in args
+    everything = any(a in _GIT_EVERYTHING or a.endswith("/") for a in args)
+    if sub == "checkout" and not asks_itself:
+        after = args[args.index("--") + 1 :] if "--" in args else []
+        if "f" in _short_flags(args) or "--force" in args or _GIT_EVERYTHING & set(args) or any(a.endswith("/") for a in after):
+            return "this throws away uncommitted changes for good"
+    if sub == "restore" and not asks_itself and everything:
+        only_staged = "--staged" in args or "S" in _short_flags(args)
+        if not only_staged or "--worktree" in args or "W" in _short_flags(args):
+            return "this throws away uncommitted changes for good"
+    if sub == "switch" and ("f" in _short_flags(args) or {"--force", "--discard-changes"} & set(args)):
+        return "this throws away uncommitted changes for good"
+    if sub == "stash" and args[:1] in (["drop"], ["clear"]):
+        return "this deletes stashed changes"
     return None
+
+
+def _find_reason(args: list[str]) -> str | None:
+    runs_rm = any(
+        a in {"-exec", "-execdir"} and (strip_prefixes(args[n + 1 :])[0] or [""])[0].rsplit("/", 1)[-1] == "rm"
+        for n, a in enumerate(args)
+    )
+    return "this deletes everything it finds, and undo cannot bring it back" if "-delete" in args or runs_rm else None
 
 
 def _command_reason(words: list[str]) -> str | None:
@@ -92,6 +142,8 @@ def _command_reason(words: list[str]) -> str | None:
             return "deleting as root skips the usual permission checks"
     if cmd == "git":
         return _git_reason(words)
+    if cmd == "find":
+        return _find_reason(args)
     if cmd == "chmod" and ("R" in flags or "--recursive" in args):
         if any(a.lstrip("0") == "777" or a in {"a+rwx", "ugo+rwx", "a=rwx"} for a in args):
             return "this lets every user change every file in the folder"

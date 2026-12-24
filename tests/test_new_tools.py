@@ -46,6 +46,10 @@ class SafetyTests(unittest.TestCase):
             "git push --force", "git push -f origin main", "git push origin +main", "git -C repo reset --hard",
             "git clean -fd", "chmod -R 777 .", "docker system prune -af", "docker volume prune",
             "sudo -u root mkfs.ext4 /dev/sda1", "dd if=a of=b", "dd of=/dev/sda", "ls; shutdown now", "/sbin/reboot",
+            "git checkout .", "git checkout -- .", "git checkout HEAD -- src/", "git checkout -f main", "git restore .",
+            "git restore --staged --worktree .", "git -C x restore :/", "git switch --discard-changes main",
+            "git stash drop", "git stash clear", "find . -name '*.log' -delete", "find . -type f -exec rm {} +",
+            "sudo find / -exec sudo /bin/rm -f {} ;",
         ):
             with self.subTest(line=line):
                 self.assertTrue(risk_reason(line))
@@ -55,6 +59,9 @@ class SafetyTests(unittest.TestCase):
             "rm file", "rm -rf node_modules", "git push", "git push --force-with-lease", "git reset HEAD~1",
             "git clean -n", "chmod 777 file", "chmod -R 755 .", "docker ps", "sudo ls -la", "echo 'rm -rf /; x'",
             "git commit -m 'git push --force'", "echo reboot", "ls 'unclosed", "",
+            "git checkout main", "git checkout -b fix/", "git checkout feature/x", "git checkout -p .", "git restore --staged .",
+            "git restore -S .", "git restore one.py", "git stash", "git stash pop", "git switch main", "find . -name delete",
+            "find . -exec grep rm {} +", "echo 'find . -delete'",
         ):
             with self.subTest(line=line):
                 self.assertIsNone(risk_reason(line))

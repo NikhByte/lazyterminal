@@ -109,6 +109,27 @@ class PreviewTests(unittest.TestCase):
         text = preview("rm -rf ~/work", limit=5)  # the repository itself, seen from outside it
         self.assertIn("2 with changes not saved in git", text)
 
+    def test_ignored_files_git_has_no_copy_of(self) -> None:
+        self.git("init", "-q")
+        self.write(".gitignore", ".env\n*.log\nnode_modules/\ndata/\n*.key\n")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "x")
+        for name in ("src/.env", "src/skip.log", "src/node_modules/pkg/.env", "src/node_modules/pkg/i.js"):
+            self.write(name)
+        note = ". Git ignores and has no copy of: "
+        self.check("rm -rf src", f"6 files, 60 bytes{note}src/.env")
+        self.check("rm src/.env", f"1 file, 10 bytes{note}src/.env")
+        self.check("rm -rf src/node_modules", "2 files, 20 bytes")
+        self.check("git clean -fd", "nothing")
+        self.check("git clean -fdx src", f"4 files, 40 bytes{note}src/.env")
+        self.write("src/one.py", "changed")
+        for name in ("data/db", "src/a.key", "src/b.key"):
+            self.write(name)
+        text = preview("rm -rf src data", limit=5)
+        self.assertIn("1 with changes not saved in git" + note, text)
+        self.assertTrue(text.endswith(" and 1 more"), text)
+        self.assertIn("data/", text)
+
     def test_git_clean(self) -> None:
         self.git("init", "-q")
         self.write(".gitignore", "*.log\n")
