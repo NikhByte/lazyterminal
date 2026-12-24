@@ -51,10 +51,16 @@ jobs:
       - run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - run: smartsh --version
       - run: smartsh doctor || true
+      - name: Install fish and zsh
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -y -q fish zsh
       - name: zsh integration
         run: python tests/e2e_integration.py zsh
       - name: bash integration (system bash)
         run: python tests/e2e_integration.py bash /bin/bash
+      - name: fish integration
+        if: runner.os == 'Linux'
+        run: python tests/e2e_integration.py fish
       - name: Install without pipx (private environment)
         run: |
           H="$RUNNER_TEMP/nopipx-home"; mkdir -p "$H"

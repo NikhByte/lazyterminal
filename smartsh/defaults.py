@@ -96,7 +96,6 @@ DANGEROUS_PREFIXES = [
     "shutdown",
     "reboot",
     "poweroff",
-    "sudo rm",
 ]
 
 DEFAULT_SENSITIVE_PATTERNS = [
@@ -113,6 +112,11 @@ DEFAULT_SENSITIVE_PATTERNS = [
 BUILTINS = {
     "help": "Show smartsh help",
     "smartsh here": "Show what smartsh found in this folder",
+    "j": "Jump to a folder you use: j api",
+    "smartsh dirs": "List the folders you use most",
+    "smartsh stats": "What smartsh did for you this week",
+    "smartsh explain": "Explain an exit code or an error message",
+    "smartsh doctor": "Check the installation",
     "smartsh config": "Print config file location",
     "smartsh reload": "Reload command cache",
     "smartsh learning status": "Show personalization status",

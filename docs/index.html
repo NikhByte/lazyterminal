@@ -428,10 +428,10 @@
                 <div class="ui-term__track" data-term-track>
                   <div class="ui-term__ln"><span class="ui-term__cwd">~</span><span class="ui-term__sig">$</span><span class="ui-term__typed">curl -fsSL …/get.sh | sh</span></div>
                   <div class="ui-term__ln"><span class="ui-term__out">Installing lazyterminal...</span></div>
-                  <div class="ui-term__ln"><span class="ui-term__out">  installed package lazyterminal 0.2.0</span></div>
+                  <div class="ui-term__ln"><span class="ui-term__out">  installed package lazyterminal 0.3.0</span></div>
                   <div class="ui-term__ln"><span class="ui-term__out">Done. Open a new terminal and run:  smartsh</span></div>
                   <div class="ui-term__ln"><span class="ui-term__cwd">~</span><span class="ui-term__sig">$</span><span class="ui-term__typed">smartsh doctor</span></div>
-                  <div class="ui-term__ln"><span class="ui-term__out">lazyterminal 0.2.0 doctor</span></div>
+                  <div class="ui-term__ln"><span class="ui-term__out">lazyterminal 0.3.0 doctor</span></div>
                   <div class="ui-term__ln ui-term__done"><span class="ui-term__ok"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 8.3 2.4 2.4 4.6-5"/></svg></span><b>All good.</b><span class="ui-term__dim">Run smartsh to start.</span></div>
                   <div class="ui-term__ln ui-term__cmd" data-term-cmd-line><span class="ui-term__cwd">~</span><span class="ui-term__sig">$</span><span class="ui-term__typed" data-term-cmd>echo 'eval "$(smartsh init bash)"' &gt;&gt; ~/.bashrc</span></div>
                   <div class="ui-term__ln ui-term__cmd" data-term-next><span class="ui-term__cwd">~</span><span class="ui-term__sig">$</span><span class="ui-term__typed"></span><i class="ui-term__caret" aria-hidden="true"></i></div>
@@ -470,7 +470,7 @@
         </div>
         <div class="faq span-6 start-7">
           <div class="faq__item"><h3>Does smartsh send my commands anywhere?</h3><p>No. It makes no network calls and has no telemetry. What it learns stays on your machine.</p></div>
-          <div class="faq__item"><h3>Which shells and systems does it support?</h3><p>bash and zsh on Linux and macOS. Typo fixing in bash needs bash 4 or newer; the bash macOS ships gets why only.</p></div>
+          <div class="faq__item"><h3>Which shells and systems does it support?</h3><p>bash, zsh and fish on Linux and macOS. Typo fixing in bash needs bash 4 or newer; the bash macOS ships gets why and j.</p></div>
           <div class="faq__item"><h3>Will it run commands I did not type?</h3><p>Only a fixed typo. A risky fix asks first, and is refused when there is no terminal to ask in.</p></div>
           <div class="faq__item"><h3>How does it explain failed commands?</h3><p>From the command's name and exit code, not its error text. Common cases get a specific line.</p></div>
           <div class="faq__item"><h3>How does it compare with thefuck or fish?</h3><p>thefuck corrects a command after it fails, and fish is a new shell. smartsh fixes typos before they run, in your own shell.</p></div>

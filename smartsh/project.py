@@ -5,12 +5,15 @@ them into ready-to-run commands, each tagged with where it came from:
 
   git repository        git status, git pull, git push -u origin <branch>, ...
   package.json          <npm|pnpm|yarn|bun> run <script> for each script, <pm> install
-  Python project        pytest, pip install -e ., pip install -r requirements.txt, venv
+  Python project        pytest and installs, through uv, Poetry, Pipenv or the project's own venv
   Makefile              make <target> for each plain target
   Cargo.toml            cargo build / test / run
   go.mod                go build ./... / go test ./... / go run .
   compose file          docker compose up -d / down / logs -f / ps
   Dockerfile            docker build -t <folder> .
+  .env.example          cp .env.example .env, while there is no .env
+  *.tf                  terraform plan / init / validate / fmt
+  .nvmrc                the Node.js version the project wants (shown by `smartsh here`)
 
 Nothing here runs a command or touches the network: it only reads small files.
 """
@@ -104,24 +107,46 @@ def _add_node(ctx: ProjectContext, folder: Path) -> None:
     ctx.add(f"{pm} install", "package.json")
 
 
+def _python_runner(folder: Path) -> tuple[str, str, str] | None:
+    """(label, install command, run prefix) for projects managed by uv, Poetry or Pipenv."""
+    if (folder / "uv.lock").is_file():
+        return "uv", "uv sync", "uv run"
+    if (folder / "poetry.lock").is_file():
+        return "Poetry", "poetry install", "poetry run"
+    if (folder / "Pipfile").is_file():
+        return "Pipenv", "pipenv install", "pipenv run"
+    return None
+
+
 def _add_python(ctx: ProjectContext, folder: Path) -> None:
     pyproject = (folder / "pyproject.toml").is_file()
     setup = (folder / "setup.py").is_file()
     requirements = (folder / "requirements.txt").is_file()
+    has_tests = (folder / "tests").is_dir() or (folder / "test").is_dir()
+
+    runner = _python_runner(folder)
+    if runner:
+        label, install, run = runner
+        ctx.kinds.append(f"Python project ({label})")
+        if has_tests:
+            ctx.add(f"{run} pytest", "tests folder")
+        ctx.add(install, label)
+        return
     if not (pyproject or setup or requirements):
         return
+
     ctx.kinds.append("Python project")
-    if (folder / "tests").is_dir() or (folder / "test").is_dir():
-        ctx.add("python3 -m pytest", "tests folder")
-    if requirements:
-        ctx.add("python3 -m pip install -r requirements.txt", "requirements.txt")
-    if pyproject or setup:
-        ctx.add("python3 -m pip install -e .", "pyproject.toml" if pyproject else "setup.py")
-    venv = next((name for name in (".venv", "venv") if (folder / name / "bin" / "activate").is_file()), None)
-    if venv:
-        ctx.add(f"source {venv}/bin/activate", f"{venv} folder")
-    else:
+    # each command runs on its own, so use the environment's Python directly instead of activating it
+    venv = next((name for name in (".venv", "venv") if (folder / name / "bin" / "python").exists()), None)
+    python = f"{venv}/bin/python" if venv else "python3"
+    if has_tests:
+        ctx.add(f"{python} -m pytest", "tests folder")
+    if not venv:
         ctx.add("python3 -m venv .venv", "Python project")
+    if requirements:
+        ctx.add(f"{python} -m pip install -r requirements.txt", "requirements.txt")
+    if pyproject or setup:
+        ctx.add(f"{python} -m pip install -e .", "pyproject.toml" if pyproject else "setup.py")
 
 
 def _add_make(ctx: ProjectContext, folder: Path) -> None:
@@ -169,6 +194,25 @@ def _add_other(ctx: ProjectContext, folder: Path) -> None:
         ctx.add(f"docker build -t {tag} .", "Dockerfile")
 
 
+def _add_setup(ctx: ProjectContext, folder: Path) -> None:
+    """Things to do before the project runs: the Node.js version it wants, a missing .env, Terraform."""
+    for name in (".nvmrc", ".node-version"):
+        if (folder / name).is_file():
+            wanted = (folder / name).read_text(encoding="utf-8", errors="replace").strip().splitlines()
+            if wanted and len(wanted[0]) <= 20:
+                ctx.kinds.append(f"wants Node.js {wanted[0]} ({name})")
+            break
+    if not (folder / ".env").exists():
+        for name in (".env.example", ".env.sample", ".env.template"):
+            if (folder / name).is_file():
+                ctx.add(f"cp {name} .env", "no .env yet")
+                break
+    if any(folder.glob("*.tf")):
+        ctx.kinds.append("Terraform")
+        for cmd in ("terraform plan", "terraform init", "terraform validate", "terraform fmt"):
+            ctx.add(cmd, "*.tf files")
+
+
 def detect_project(folder: str | Path) -> ProjectContext:
     """Return the project kinds found in `folder` and the commands that fit them."""
     path = Path(folder)
@@ -176,7 +220,7 @@ def detect_project(folder: str | Path) -> ProjectContext:
     try:
         if not path.is_dir():
             return ctx
-        for add in (_add_node, _add_python, _add_make, _add_other, _add_git):
+        for add in (_add_node, _add_python, _add_make, _add_other, _add_setup, _add_git):
             add(ctx, path)
     except OSError:
         # an unreadable folder or file never breaks the shell; it just gets fewer suggestions

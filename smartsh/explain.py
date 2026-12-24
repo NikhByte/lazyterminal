@@ -11,6 +11,9 @@ import signal
 import subprocess
 from pathlib import Path
 
+from .packages import install_command
+from .subcommands import SUBCOMMANDS, fix_subcommand
+
 CURL_CODES = {
     3: "The URL is malformed.",
     6: "Could not resolve the host. Check the address and your internet connection.",
@@ -79,9 +82,10 @@ def explain_failure(line: str, returncode: int, cwd: str | None = None) -> str:
     if returncode == 126:
         return "Command exists but is not executable. If it is a script, try: chmod +x <file>"
     if returncode == 127:
-        hint = INSTALL_HINTS.get(cmd)
         base = "Command not found. Check spelling or install it."
-        return f"{base} {hint}" if hint else base
+        install = install_command(cmd)
+        hints = [h for h in (INSTALL_HINTS.get(cmd), f"Install it with: {install}" if install else None) if h]
+        return " ".join([base, *hints])
     if returncode == 130:
         return "Command was interrupted by Ctrl+C."
     if returncode == 137:
@@ -94,6 +98,11 @@ def explain_failure(line: str, returncode: int, cwd: str | None = None) -> str:
         return "Command was terminated (signal 15)."
     if returncode == 124 and cmd == "timeout":
         return "Command ran past its time limit and was stopped."
+
+    if cmd in SUBCOMMANDS:
+        fixed, reason = fix_subcommand(line.strip())
+        if reason:
+            return f"{cmd} has no such command. Did you mean: {fixed}"
 
     if cmd == "git" and returncode == 128:
         if not _in_git_repo(cwd):

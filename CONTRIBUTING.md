@@ -21,6 +21,13 @@ All tests should pass before and after your change. CI runs them on Python 3.10 
 | `smartsh/defaults.py` | Built-in typo corrections, command hints, risky-command prefixes |
 | `smartsh/explain.py` | Plain-English explanations for failed commands |
 | `smartsh/autocorrect.py` | Typo fixing |
+| `smartsh/subcommands.py` | Second-word typos (`git stauts`) and the known subcommands |
+| `smartsh/errors.py` | Error messages `smartsh explain "..."` knows |
+| `smartsh/flags.py` | Flag meanings for the hint on the right |
+| `smartsh/packages.py` | Install commands for missing programs |
+| `smartsh/safety.py` | Which commands ask first, and why |
+| `smartsh/project.py` | Commands suggested for the current folder |
+| `smartsh/dirs.py`, `smartsh/stats.py` | `j` and `smartsh stats` |
 | `smartsh/shell.py` | The interactive shell |
 | `smartsh/integration.py` | `smartsh init`, `fix` and `explain` for bash and zsh |
 | `smartsh/doctor.py` | `smartsh doctor` |

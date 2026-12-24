@@ -17,6 +17,10 @@ SCHEMA_VERSION = 1
 LEARNING_PATH = Path.home() / ".local" / "share" / "smartsh" / "learning.json"
 
 
+# not worth offering again: trivial, or (cd) only right in the folder it was typed in
+NOT_SUGGESTED = {"cd", "clear", "pwd", "exit"}
+
+
 def _utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
@@ -151,6 +155,26 @@ class PersonalizationStore:
 
         self.save()
 
+    def learned_commands(self) -> list[str]:
+        """Whole commands that worked before, as typed."""
+        return [cmd for cmd in self.data.get("commands", {}) if _extract_base_command(cmd) not in NOT_SUGGESTED]
+
+    def used_here(self, cwd: str, query: str = "", limit: int = 4) -> list[tuple[str, int]]:
+        """Commands used in this folder that contain the query, most used first, with their counts."""
+        q = query.strip().lower()
+        found = [
+            (cmd, int(entry.get("cwd_counts", {}).get(cwd, 0)), entry.get("last_used") or "")
+            for cmd, entry in self.data.get("commands", {}).items()
+            if q in cmd.lower() and _extract_base_command(cmd) not in NOT_SUGGESTED
+        ]
+        found = [item for item in found if item[1] > 0]
+        found.sort(key=lambda item: item[2], reverse=True)
+        found.sort(key=lambda item: item[1], reverse=True)
+        return [(cmd, count) for cmd, count, _ in found[:limit]]
+
+    def times_used(self, command: str) -> int:
+        return int(self.data.get("commands", {}).get(command, {}).get("count", 0))
+
     def stats(self) -> dict:
         commands = self.data.get("commands", {})
         total_events = sum(int(v.get("count", 0)) for v in commands.values())
@@ -222,9 +246,8 @@ class PersonalizationStore:
         if q in c:
             return 0.75
 
-        base = _extract_base_command(candidate).lower()
-        if base.startswith(q):
-            return 0.9
+        if " " in q and " " not in c:
+            return 0.0  # "npm run t" is past the program name, so other programs are only noise
 
         ratio = difflib.SequenceMatcher(None, q, c).ratio()
         if ratio < 0.45:

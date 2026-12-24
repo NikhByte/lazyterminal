@@ -1,7 +1,7 @@
 # smartsh
 
 **Fixes your terminal typos and explains your errors in plain English.**
-Use it as a small helper inside the terminal you already have, or as a small shell of its own.
+Use it as a small helper inside bash, zsh or fish, or as a small shell of its own.
 
 ```text
 $ gti status
@@ -34,7 +34,10 @@ same program under a second name.
 eval "$(smartsh init bash)"   # or: eval "$(smartsh init zsh)"
 ```
 
-Mistyped commands are fixed, and `why` explains the last failure.
+In fish, add `smartsh init fish | source` to `~/.config/fish/config.fish`.
+
+Mistyped commands are fixed, `why` explains the last failure, and `j api` jumps to the folder you use
+most that matches "api".
 
 **2. As its own shell.** Run `smartsh`. You also get suggestions as you type (`Ctrl+Space`),
 ghost text from your history, a hint for the command you are typing, and folder-typo fixing for `cd`.
@@ -45,7 +48,7 @@ These tools do different jobs, and many people use them together.
 
 | | What it is | Fixes typos | Explains failures | Switch shells? |
 |---|---|---|---|---|
-| **smartsh** | Helper for bash or zsh, or a small shell of its own | Yes, before the command runs | Yes, in plain English | No for the helper, yes for the shell |
+| **smartsh** | Helper for bash, zsh or fish, or a small shell of its own | Yes, before the command runs | Yes, in plain English | No for the helper, yes for the shell |
 | [thefuck](https://github.com/nvbn/thefuck) | Corrects the previous command when you type its alias | Yes, after a failure | No | No |
 | [fish](https://fishshell.com) | A full shell with suggestions and highlighting built in | No | No | Yes, and it is not bash-compatible |
 | [zsh-autosuggestions](https://github.com/zsh-users/zsh-autosuggestions) | A zsh plugin that shows ghost text from history | No | No | No, but zsh only |
@@ -68,9 +71,23 @@ beyond typos.
   of what is on your `PATH`. Ghost text from history shows as you type.
 - **Short explanations.** A one-line hint on the right says what the command you are typing does.
   When a command fails, a line below it says what the exit code means, like "Command not found. Check spelling or install it."
-- **A second look at risky commands.** Commands that start like `rm -rf /`, `mkfs`, `dd if=` or `shutdown`,
-  and commands containing words like `password`, `token` or `api_key`, are held back the first time. Run the
-  exact same line again to confirm.
+- **Subcommand typos.** `git stauts` runs as `git status`, also for docker, npm, cargo, pip, kubectl and
+  systemctl. Your git aliases and plugins are left alone, and it never guesses its way to a command that
+  deletes something. In your normal terminal `why` suggests the fix, because the shell itself ran the typo.
+- **Suggestions from your history.** Whole commands you ran before are offered, the ones you use in this
+  folder first, labelled like `used here 5x`.
+- **Folder jump.** `j api` goes to the folder you use most that matches. `smartsh dirs` lists them.
+- **Error messages.** `smartsh explain "ModuleNotFoundError: No module named 'requests'"` says what it means
+  and what to try. Pipe works too: `npm start 2>&1 | smartsh explain -`. It knows about 40 common errors.
+- **Install hints.** For about 40 common programs, "not found" comes with the command for your system, like
+  `sudo apt install ripgrep` for `rg`.
+- **Flag hints.** Typing `tar -xzvf` shows "extract, gzip, list files, archive file" on the right.
+- **Your week.** `smartsh stats` counts typos fixed, failures explained and risky commands not run.
+- **A second look at risky commands.** `rm -rf` on wide targets, any `sudo rm`, `mkfs`, `dd`, `shutdown`,
+  `git push --force`, `git reset --hard`, `git clean -f`, `chmod -R 777` and `docker system prune` say why
+  they are risky and ask first. Commands containing words like `password`, `token` or `api_key` are held
+  back until you run the same line again. In your normal terminal only commands that smartsh fixed are
+  checked; it does not watch what you type correctly.
 
 ## Install
 
@@ -111,12 +128,14 @@ Ubuntu and Debian, and on macOS. I have not tried other distributions or shells.
 
 ## More on the normal-terminal mode
 
-`smartsh init bash` (or `zsh`) prints a few lines for your rc file. Inside your usual terminal:
+`smartsh init bash` (or `zsh`, `fish`) prints a few lines for your shell's config file. Inside your usual terminal:
 
 - A mistyped command is fixed: `gti status` runs as `git status`. Risky fixes ask first.
 - Type `why` after a failed command to get the plain-English explanation.
+- `j api` jumps to a folder you use; folders are counted in the background when you change folder.
+  If you already have a command called `j`, it is left alone.
 - It fixes programs, not shell built-ins like `cd` (for those it suggests instead of running).
-- Typo fixing in bash needs bash 4 or newer. The bash that ships with macOS is 3.2, where only `why` works. zsh, the default on macOS, works fully; or run `brew install bash`.
+- Typo fixing in bash needs bash 4 or newer. The bash that ships with macOS is 3.2, where only `why` and `j` work. zsh, the default on macOS, works fully; or run `brew install bash`.
 
 Prefer quiet? `smartsh --no-explain` starts the shell without hints or failure explanations, for that run only.
 
@@ -141,9 +160,14 @@ smartsh learns from commands that succeed and stores them in `~/.local/share/sma
 the command, its first word, when it was last used, how often per directory and which command came
 before it. Commands that match the denylist patterns are never stored.
 
+Two more files sit beside it. `dirs.json` counts the folders you visit, for `j`. `stats.json` counts fixes
+and failures for 90 days, by command name only (`npm test`), never with arguments.
+
 ```text
 smartsh learning status   show what is stored
 smartsh learning reset    forget everything it learned
+smartsh dirs reset        forget the folders
+smartsh stats reset       forget the counts
 ```
 
 If `learning.json` is damaged or from an unknown version, smartsh starts again from safe defaults.
@@ -160,6 +184,9 @@ The file is `~/.config/smartsh/config.json`. Run `smartsh reload` inside the she
 | `error_explain_enabled` | The line after a failed command |
 | `confirm_dangerous` | The second look at risky commands |
 | `custom_commands` | Extra commands to offer in suggestions |
+| `folder_suggestions_enabled` | The folder's own commands in the suggestions |
+| `folder_jump_enabled` | Counting folders for `j` |
+| `stats_enabled` | Counting for `smartsh stats` |
 | `learning_enabled`, `learning_top_n`, `learning_decay_days` | How the ranking learns |
 | `learning_denylist_patterns` | Commands that are never stored |
 
@@ -177,8 +204,10 @@ This writes `dist/smartsh_bundle_<date>.tar.gz`. On the other machine, unpack it
 - Failure explanations come from the command name and exit code, not its error text. About twenty
   common cases are specific (git outside a repo, grep with no matches, curl network errors, ssh,
   make, docker, out-of-memory kills, and more). Anything else says "Command failed with exit code N".
+  For the error text itself, paste it into `smartsh explain "..."`.
 - The suggestion menu lists every command on your `PATH`, which can be long.
-- The standalone `smartsh` shell is built and tested around bash. In zsh, use `smartsh init zsh` instead. Other shells are not supported.
+- The standalone `smartsh` shell is built and tested around bash. In zsh or fish, use
+  `smartsh init` instead. Other shells are not supported.
 
 ## Troubleshooting
 

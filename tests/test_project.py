@@ -61,8 +61,35 @@ class DetectProjectTests(unittest.TestCase):
         self.assertIn("python3 -m pip install -e .", ctx.commands)
         self.assertIn("python3 -m venv .venv", ctx.commands)
         (self.dir / ".venv" / "bin").mkdir(parents=True)
-        (self.dir / ".venv" / "bin" / "activate").write_text("")
-        self.assertIn("source .venv/bin/activate", detect_project(self.dir).commands)
+        (self.dir / ".venv" / "bin" / "python").write_text("")
+        commands = detect_project(self.dir).commands
+        self.assertIn(".venv/bin/python -m pytest", commands)
+        self.assertNotIn("python3 -m venv .venv", commands)
+
+    def test_uv_poetry_and_pipenv(self) -> None:
+        (self.dir / "pyproject.toml").write_text("")
+        (self.dir / "tests").mkdir()
+        for marker, run, install in (
+            ("Pipfile", "pipenv run pytest", "pipenv install"),
+            ("poetry.lock", "poetry run pytest", "poetry install"),
+            ("uv.lock", "uv run pytest", "uv sync"),
+        ):
+            (self.dir / marker).write_text("")
+            commands = detect_project(self.dir).commands
+            self.assertIn(run, commands)
+            self.assertIn(install, commands)
+            self.assertNotIn("python3 -m pip install -e .", commands)
+
+    def test_env_file_node_version_and_terraform(self) -> None:
+        (self.dir / ".env.example").write_text("")
+        (self.dir / ".nvmrc").write_text("20\n")
+        (self.dir / "main.tf").write_text("")
+        ctx = detect_project(self.dir)
+        self.assertIn("cp .env.example .env", ctx.commands)
+        self.assertIn("terraform plan", ctx.commands)
+        self.assertIn("wants Node.js 20 (.nvmrc)", ctx.kinds)
+        (self.dir / ".env").write_text("")
+        self.assertNotIn("cp .env.example .env", detect_project(self.dir).commands)
 
     def test_git_repo_found_from_a_subfolder_with_branch(self) -> None:
         git = self.dir / ".git"

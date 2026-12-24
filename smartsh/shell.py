@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import os
 import shlex
 import subprocess
@@ -20,7 +21,9 @@ from .autocorrect import maybe_autocorrect
 from .config import CONFIG_PATH, ensure_config, load_config
 from .explain import explain_failure
 from .project import ProjectCache
-from .defaults import BUILTINS, COMMAND_HINTS, DANGEROUS_PREFIXES
+from . import dirs, stats
+from .defaults import BUILTINS, COMMAND_HINTS
+from .flags import explain_flags
 from .personalization import (
     LEARNING_PATH,
     PersonalizationStore,
@@ -28,6 +31,7 @@ from .personalization import (
     extract_base_command,
     is_sensitive_command,
 )
+from .safety import risk_reason
 
 HISTORY_PATH = Path.home() / ".local" / "share" / "smartsh" / "history"
 WELCOME_MARKER = HISTORY_PATH.parent / "welcome_shown"
@@ -43,9 +47,9 @@ class SmartCompleter(Completer):
         self.shell = shell
 
     def get_completions(self, document, complete_event):
-        query = document.text_before_cursor.strip()
-        suggestions = self.shell.rank_candidates(query)
-        replace_len = len(query)
+        typed = document.text_before_cursor
+        suggestions = self.shell.rank_candidates(typed.strip())
+        replace_len = len(typed)  # all of it, trailing space included: "git " + "git status" is one command
         for suggestion in suggestions:
             source = self.shell.suggestion_source(suggestion)
             yield Completion(suggestion, start_position=-replace_len, display_meta=source or "")
@@ -105,24 +109,37 @@ class SmartShell:
         return self._folder_sources.get(suggestion)
 
     def rank_candidates(self, query: str) -> list[str]:
+        """What you use in this folder, then the folder's own commands, then everything else ranked."""
         top_n = int(self.cfg.get("learning_top_n", 12))
-        folder = self.folder_suggestions(query)
-        self._folder_sources = dict(folder)
-        first = [cmd for cmd, _ in folder]
+        cwd = str(Path.cwd())
+        learning = self.cfg.get("learning_enabled", True)
 
-        if not self.cfg.get("learning_enabled", True):
-            rest = [cmd for cmd in self.command_cache if not query or query in cmd]
-        else:
+        sources = {
+            cmd: f"used here {count}x"
+            for cmd, count in (self.learning_store.used_here(cwd, query) if learning else [])
+        }
+        for cmd, source in self.folder_suggestions(query):
+            sources.setdefault(cmd, source)
+        first = list(sources)
+
+        if learning:
             rest = self.learning_store.rank(
                 query=query,
-                candidates=self.command_cache,
-                cwd=str(Path.cwd()),
+                candidates=[*self.command_cache, *self.learning_store.learned_commands()],
+                cwd=cwd,
                 previous_base=self.last_successful_base,
                 top_n=top_n,
             )
-        # the folder's own commands come first; the menu grows to show them all (up to 20)
-        merged = first + [cmd for cmd in rest if cmd not in self._folder_sources]
-        return merged[: max(top_n, min(len(first), 20))]
+        else:
+            rest = [cmd for cmd in self.command_cache if not query or query in cmd]
+        rest = [cmd for cmd in rest if cmd not in sources]
+        for cmd in rest:
+            used = self.learning_store.times_used(cmd) if learning else 0
+            if used:
+                sources[cmd] = f"used {used}x"
+        self._folder_sources = sources
+        # the menu grows to show everything that fits this folder (up to 20)
+        return (first + rest)[: max(top_n, min(len(first), 20))]
 
     def _describe_folder(self) -> None:
         ctx = self.project_cache.get(str(Path.cwd()))
@@ -139,7 +156,7 @@ class SmartShell:
             print(f"  {cmd:<{width}}  from {src}")
 
     def _prompt(self) -> HTML:
-        cwd = Path.cwd().name
+        cwd = html.escape(Path.cwd().name)
         return HTML(f"<ansicyan>smartsh</ansicyan> <ansigreen>{cwd}</ansigreen> > ")
 
     def _right_prompt(self) -> HTML:
@@ -149,7 +166,7 @@ class SmartShell:
         hint = self._short_command_explanation(self.session.default_buffer.text)
         if not hint:
             return HTML("")
-        return HTML(f"<ansibrightblack>{hint}</ansibrightblack>")
+        return HTML(f"<ansibrightblack>{html.escape(hint, quote=False)}</ansibrightblack>")
 
     def _short_command_explanation(self, line: str) -> str:
         stripped = line.strip()
@@ -169,6 +186,11 @@ class SmartShell:
 
         if stripped in BUILTINS:
             return BUILTINS[stripped].lower()
+        flags = explain_flags(stripped)
+        if flags:
+            return flags
+        if first == "j":
+            return "jump to a folder you use"
         if pair in COMMAND_HINTS:
             return COMMAND_HINTS[pair]
         if first in COMMAND_HINTS:
@@ -189,17 +211,50 @@ class SmartShell:
             return f"'{target_path}' is not a directory."
         return f"Could not change directory to '{target_path}'."
 
+    @staticmethod
+    def _ask(question: str) -> bool:
+        """y or n; Ctrl+C and Ctrl+D count as no."""
+        try:
+            return confirm(question)
+        except (KeyboardInterrupt, EOFError):
+            return False
+
     def _is_dangerous(self, line: str) -> bool:
-        lowered = line.strip().lower()
-        while lowered.startswith("sudo "):
-            lowered = lowered[5:].lstrip()
-        return any(lowered.startswith(prefix) for prefix in DANGEROUS_PREFIXES)
+        return risk_reason(line) is not None
+
+    def _change_folder(self, folder: str) -> None:
+        os.chdir(folder)
+        if self.cfg.get("folder_jump_enabled", True):
+            dirs.add_folder(os.getcwd())
+
+    def _jump(self, words: list[str]) -> None:
+        found = dirs.find_folder(words, cwd=os.getcwd())
+        if not found:
+            print(f"j: no visited folder matches '{' '.join(words)}'" if words else "j: say part of its name: j api")
+            return
+        try:
+            self._change_folder(found)
+            print(found)
+        except OSError as exc:
+            print(f"j: {exc}")
 
     def _run_builtin(self, line: str) -> bool:
         if line == "help":
             print("smartsh built-ins:")
             for cmd, desc in BUILTINS.items():
                 print(f"  {cmd:14} {desc}")
+            return True
+        words = line.split()
+        if words[:1] == ["j"]:
+            self._jump(words[1:])
+            return True
+        if words[:1] == ["smartsh"] and words[1:2] and words[1] in {"dirs", "stats", "explain", "doctor"}:
+            from .cli import main as cli_main
+
+            try:
+                cli_main(shlex.split(line)[1:])
+            except ValueError:  # an open quote in a pasted error message
+                cli_main(words[1:])
             return True
         if line == "smartsh here":
             self._describe_folder()
@@ -251,7 +306,7 @@ class SmartShell:
             return True
 
         if self.pending_sensitive_confirmation == line:
-            ok = confirm("Sensitive-looking command detected. Continue?", default=False)
+            ok = self._ask("Sensitive-looking command detected. Continue?")
             self.pending_sensitive_confirmation = None
             if ok:
                 return True
@@ -298,7 +353,7 @@ class SmartShell:
         if parts[0] == "cd":
             target = parts[1] if len(parts) > 1 else str(Path.home())
             try:
-                os.chdir(os.path.expanduser(target))
+                self._change_folder(os.path.expanduser(target))
                 self._record_learning(line)
                 return True
             except OSError as exc:
@@ -313,7 +368,7 @@ class SmartShell:
                     if len(suggestions) == 1:
                         suggested_path = parent / suggestions[0]
                         try:
-                            os.chdir(suggested_path)
+                            self._change_folder(str(suggested_path))
                             corrected = f"cd {suggested_path}"
                             self._record_learning(corrected)
                             print(f"autocorrect [cd]: {target} -> {suggested_path}")
@@ -336,6 +391,8 @@ class SmartShell:
         if result.returncode == 0:
             self._record_learning(line)
             return True
+        if result.returncode != 130:  # Ctrl+C is a choice, not a failure
+            stats.record("failed", stats.command_label(line), self.cfg)
         if self.cfg.get("error_explain_enabled", True):
             print(f"explain: {self._plain_english_error(line, result.returncode)}")
         return False
@@ -368,6 +425,10 @@ class SmartShell:
             if line in {"exit", "quit"}:
                 return 0
 
+            # built-ins first, so autocorrect never touches them
+            if self._run_builtin(line):
+                continue
+
             if self.cfg.get("autocorrect_enabled", True):
                 corrected, reason = maybe_autocorrect(
                     line,
@@ -377,12 +438,15 @@ class SmartShell:
                 )
                 if corrected != line:
                     print(f"autocorrect [{reason}]: {line} -> {corrected}")
+                    stats.record("fixed", stats.fix_label(line, corrected), self.cfg)
                     line = corrected
 
-            if self.cfg.get("confirm_dangerous", True) and self._is_dangerous(line):
-                ok = confirm("Potentially dangerous command. Continue?", default=False)
-                if not ok:
+            reason = risk_reason(line) if self.cfg.get("confirm_dangerous", True) else None
+            if reason:
+                print(f"Careful: {reason}.")
+                if not self._ask("Run it anyway?"):
                     print("Command canceled.")
+                    stats.record("stopped", stats.command_label(line), self.cfg)
                     continue
 
             if not self._handle_sensitive_guard(line):

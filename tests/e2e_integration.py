@@ -1,6 +1,6 @@
 """End-to-end check of `smartsh init` in a real interactive shell (needs a Unix pty).
 
-Usage: python tests/e2e_integration.py bash|zsh [path-to-shell]
+Usage: python tests/e2e_integration.py bash|zsh|fish [path-to-shell]
 Exit code 0 when every step behaves as expected, 1 otherwise. Prints the transcript on failure.
 """
 
@@ -20,14 +20,25 @@ ANSI = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07]*\x07|\x1b[=>]|\r")
 
 # (line to type, strings that must appear in what the shell prints)
 STEPS = [
-    ('eval "$(smartsh init {name})"', []),
+    ("{init}", []),
     ("gti --version", ["autocorrect [mapped 'gti' -> 'git']", "git version"]),
     ("zzzznotacmd", ["not found"]),
     ("grep zzzzqqqq /etc/hosts", []),
     ("why", ["No matches found"]),
     ("curl --version >/dev/null; (exit 127)", []),
     ("why", ["Command not found"]),
+    ("gti stauts --porcelain", ["subcommand 'stauts' -> 'status'"]),
+    ("git comit --dry-run", []),
+    ("why", ["Did you mean: git commit --dry-run"]),
+    ("cd {work}/my-api-server", []),
+    ("cd {work}/other", []),
+    ("sleep 1; j api", ["{work}/my-api-server"]),
+    ("pwd", ["{work}/my-api-server"]),
+    ("j nosuchplace", ["no visited folder matches"]),
 ]
+# what fish spells differently
+FISH_NEEDLES = {"not found": "Unknown command"}
+FISH_LINES = {"curl --version >/dev/null; (exit 127)": "sh -c 'exit 127'"}
 
 
 def drain(fd: int, quiet: float, limit: float) -> str:
@@ -49,9 +60,13 @@ def drain(fd: int, quiet: float, limit: float) -> str:
 
 
 def run(name: str, shell_path: str) -> int:
-    home = tempfile.mkdtemp(prefix="smartsh-e2e-")
+    home = os.path.realpath(tempfile.mkdtemp(prefix="smartsh-e2e-"))
+    work = os.path.join(home, "work")
+    for folder in ("my-api-server", "other"):
+        os.makedirs(os.path.join(work, folder))
+    init = "smartsh init fish | source" if name == "fish" else f'eval "$(smartsh init {name})"'
     env = dict(os.environ, HOME=home, TERM="xterm", LC_ALL="C.UTF-8" if sys.platform != "darwin" else "en_US.UTF-8")
-    for var in ("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY"):
+    for var in ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "PROMPT_COMMAND", "http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY"):
         env.pop(var, None)
     version = subprocess.run([shell_path, "--version"], capture_output=True, text=True).stdout.splitlines()
     print(f"shell: {shell_path} ({version[0] if version else 'unknown version'})")
@@ -60,7 +75,11 @@ def run(name: str, shell_path: str) -> int:
     if pid == 0:
         os.environ.clear()
         os.environ.update(env)
-        args = [shell_path, "--norc", "--noprofile", "-i"] if name == "bash" else [shell_path, "-f", "-i"]
+        args = {
+            "bash": [shell_path, "--norc", "--noprofile", "-i"],
+            "zsh": [shell_path, "-f", "-i"],
+            "fish": [shell_path, "--no-config", "-i"],
+        }[name]
         os.execv(shell_path, args)
 
     # bash older than 4 (macOS ships 3.2) has no command-not-found hook: only `why` is expected to work
@@ -73,7 +92,11 @@ def run(name: str, shell_path: str) -> int:
     for template, expected in STEPS:
         if old_bash and template.startswith(("gti", "zzzz")):
             expected = []
-        line = template.format(name=name)
+        line = FISH_LINES.get(template, template) if name == "fish" else template
+        line = line.replace("{init}", init).replace("{work}", work)
+        expected = [needle.replace("{work}", work) for needle in expected]
+        if name == "fish":
+            expected = [FISH_NEEDLES.get(needle, needle) for needle in expected]
         os.write(fd, (line + "\n").encode())
         output = drain(fd, quiet=1.5, limit=25)
         transcript += f"\n>>> {line}\n{output}"
@@ -91,12 +114,12 @@ def run(name: str, shell_path: str) -> int:
         print("--- transcript ---")
         print(transcript)
         return 1
-    print("ok: typo fix, not-found fallback and why all behaved as expected")
+    print("ok: typo fixes, not-found fallback, why and j all behaved as expected")
     return 0
 
 
 def main() -> int:
-    if len(sys.argv) < 2 or sys.argv[1] not in {"bash", "zsh"}:
+    if len(sys.argv) < 2 or sys.argv[1] not in {"bash", "zsh", "fish"}:
         print(__doc__)
         return 2
     name = sys.argv[1]

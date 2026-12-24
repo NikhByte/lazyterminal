@@ -1,8 +1,9 @@
 """Use smartsh from bash, zsh, or fish: `eval "$(smartsh init bash)"` or `smartsh init fish | source`.
 
-It adds two things and does not replace your shell:
+It adds three things and does not replace your shell:
   - typo fixing: when a command is not found, the fixed command is offered or run
   - `why`: explains the last failed command
+  - `j`: jumps to a folder you use often, `j api` (skipped when you already have a `j`)
 """
 
 from __future__ import annotations
@@ -15,9 +16,13 @@ from pathlib import Path
 
 from .autocorrect import maybe_autocorrect
 from .config import ensure_config
-from .defaults import DANGEROUS_PREFIXES
+from .errors import explain_error_text
 from .explain import explain_failure
+from .packages import install_command
 from .personalization import discover_path_commands, is_sensitive_command
+from .safety import risk_reason
+from .subcommands import fix_subcommand
+from . import stats
 
 BASH_SNIPPET = r'''# smartsh integration (bash)
 # Typo fixing needs bash 4 or newer (macOS ships bash 3.2, where only `why` is available).
@@ -32,6 +37,22 @@ why() {
   local code=$?
   command smartsh explain "$code" "$(fc -ln -1 -1 2>/dev/null)"
 }
+# j: jump to a folder you use often. Folders are counted in the background, when you change folder.
+__smartsh_chpwd() {
+  local code=$?
+  if [ "$PWD" != "${__smartsh_pwd:-}" ]; then
+    __smartsh_pwd=$PWD
+    (command smartsh dirs add -- "$PWD" >/dev/null 2>&1 &)
+  fi
+  return $code
+}
+case "${PROMPT_COMMAND:-}" in
+  *__smartsh_chpwd*) ;;
+  *) PROMPT_COMMAND="__smartsh_chpwd${PROMPT_COMMAND:+;$PROMPT_COMMAND}" ;;
+esac
+if ! type j >/dev/null 2>&1; then
+  eval 'j() { local d; d="$(command smartsh dirs find -- "$@")" && builtin cd -- "$d" && pwd; }'
+fi
 '''
 
 ZSH_SNIPPET = r'''# smartsh integration (zsh)
@@ -44,6 +65,12 @@ why() {
   local code=$?
   command smartsh explain "$code" "$(fc -ln -1 -1 2>/dev/null)"
 }
+# j: jump to a folder you use often. Folders are counted in the background, when you change folder.
+__smartsh_chpwd() { (command smartsh dirs add -- "$PWD" >/dev/null 2>&1 &) }
+autoload -Uz add-zsh-hook && add-zsh-hook chpwd __smartsh_chpwd
+if ! type j >/dev/null 2>&1; then
+  eval 'j() { local d; d="$(command smartsh dirs find -- "$@")" && builtin cd -- "$d" && pwd; }'
+fi
 '''
 
 FISH_SNIPPET = r'''# smartsh integration (fish)
@@ -58,6 +85,18 @@ end
 function why
   set -l code $status
   command smartsh explain $code "$history[1]"
+end
+# j: jump to a folder you use often. Folders are counted in the background, when you change folder.
+function __smartsh_chpwd --on-variable PWD
+  command smartsh dirs add -- "$PWD" >/dev/null 2>&1 &
+  disown 2>/dev/null
+end
+if not type -q j
+  function j
+    set -l d (command smartsh dirs find -- $argv)
+    and builtin cd -- "$d"
+    and pwd
+  end
 end
 '''
 
@@ -90,10 +129,7 @@ def init_main(args: list[str]) -> int:
 
 
 def _is_risky(line: str, denylist: list[str]) -> bool:
-    lowered = line.strip().lower()
-    while lowered.startswith("sudo "):
-        lowered = lowered[5:].lstrip()
-    return any(lowered.startswith(p) for p in DANGEROUS_PREFIXES) or is_sensitive_command(line, denylist)
+    return risk_reason(line) is not None or is_sensitive_command(line, denylist)
 
 
 def _ask_tty(question: str) -> bool:
@@ -123,9 +159,15 @@ def fix_main(args: list[str]) -> int:
         float(cfg.get("autocorrect_threshold", 0.78)),
     )
     if fixed_head == head:
+        install = install_command(head)
+        if install:
+            print(f"smartsh: {head} is not installed. Install it with: {install}", file=sys.stderr)
         return 1
     line = " ".join([fixed_head, *(shlex.quote(a) for a in args[1:])])
     print(f"autocorrect [{reason}]: {head} -> {fixed_head}", file=sys.stderr)
+    line, sub_reason = fix_subcommand(line)
+    if sub_reason:
+        print(f"autocorrect [{sub_reason}]", file=sys.stderr)
 
     first = fixed_head.split()[0]
     if shutil.which(first) is None:
@@ -133,24 +175,41 @@ def fix_main(args: list[str]) -> int:
         print(f"Did you mean: {line}", file=sys.stderr)
         return 1
     if cfg.get("confirm_dangerous", True) and _is_risky(line, cfg.get("learning_denylist_patterns", [])):
+        reason = risk_reason(line)
+        if reason:
+            print(f"Careful: {reason}.", file=sys.stderr)
         if not _ask_tty(f"Run `{line}`? [y/N] "):
+            stats.record("stopped", stats.command_label(line), cfg)
             return 1
+    stats.record("fixed", stats.fix_label(" ".join(args), line), cfg)
     print(line)
     return 0
 
 
 def explain_main(args: list[str]) -> int:
+    """`explain CODE [CMD]` for an exit code, `explain "message"` or `explain -` (stdin) for an error text."""
     if not args:
-        print("usage: smartsh explain <exit-code> [command line]", file=sys.stderr)
+        print('usage: smartsh explain CODE [COMMAND]   or   smartsh explain "error message"', file=sys.stderr)
         return 2
     try:
         code = int(args[0])
     except ValueError:
-        print("smartsh: the exit code must be a number", file=sys.stderr)
-        return 2
+        return _explain_text(sys.stdin.read() if args == ["-"] else " ".join(args))
     line = " ".join(args[1:]).strip()
     if code == 0:
         print("The last command succeeded, so there is nothing to explain.")
         return 0
+    stats.record("failed", stats.command_label(line), ensure_config())
     print(f"explain: {explain_failure(line, code, cwd=os.getcwd())}")
+    return 0
+
+
+def _explain_text(text: str) -> int:
+    found = explain_error_text(text)
+    if not found:
+        print("explain: Not an error smartsh knows. Try the line that starts with 'error' or names the problem.")
+        return 1
+    meaning, fix = found
+    print(f"explain: {meaning}")
+    print(f"try:     {fix}")
     return 0

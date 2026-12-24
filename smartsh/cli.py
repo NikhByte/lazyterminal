@@ -11,9 +11,13 @@ USAGE = """usage: smartsh [--no-explain] [--help] [--version] [command]
   (no arguments)        start the shell
   --no-explain          start the shell without hints or failure explanations (this run only)
   doctor                check Python, bash and PATH, and print a fix for each problem
-  init [bash|zsh]       print a snippet for ~/.bashrc or ~/.zshrc that adds typo fixing and `why`
+  init [bash|zsh|fish]  print a snippet for your shell's config that adds typo fixing, `why` and `j`
                         to your normal terminal:  eval "$(smartsh init bash)"
+                        in fish:                  smartsh init fish | source
   explain CODE [CMD]    explain an exit code, for example: smartsh explain 127 gti
+  explain "MESSAGE"     explain an error message (use - to read it from a pipe)
+  dirs                  list the folders you use most (j NAME jumps to one); dirs reset forgets them
+  stats [DAYS]          what smartsh did for you this week; stats reset forgets it
   --version             print the version
 """
 
@@ -46,6 +50,14 @@ def main(argv: list[str] | None = None) -> int:
         from .integration import explain_main
 
         return explain_main(args[1:])
+    if args[0] == "dirs":
+        from .dirs import dirs_main
+
+        return dirs_main(args[1:])
+    if args[0] == "stats":
+        from .stats import stats_main
+
+        return stats_main(args[1:])
     print(f"smartsh: unknown option '{args[0]}'\n", file=sys.stderr)
     print(USAGE, end="", file=sys.stderr)
     return 2
