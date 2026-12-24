@@ -112,6 +112,7 @@ DEFAULT_SENSITIVE_PATTERNS = [
 
 BUILTINS = {
     "help": "Show smartsh help",
+    "smartsh here": "Show what smartsh found in this folder",
     "smartsh config": "Print config file location",
     "smartsh reload": "Reload command cache",
     "smartsh learning status": "Show personalization status",

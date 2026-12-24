@@ -21,6 +21,7 @@ def default_config() -> dict:
         "confirm_dangerous": True,
         "typo_map": DEFAULT_TYPO_MAP,
         "custom_commands": COMMON_COMMANDS,
+        "folder_suggestions_enabled": True,
         "learning_enabled": True,
         "learning_top_n": 12,
         "learning_decay_days": 30,

@@ -60,6 +60,10 @@ beyond typos.
   against what is installed. You can add your own corrections in the config.
 - **Folder typos.** `cd botcontrl` finds `BotControl` and goes there. With several close matches
   it lists them instead of guessing.
+- **Folder-aware suggestions.** Inside a project, the menu offers that project's own commands first, each
+  labelled with where it came from: your `package.json` scripts (with npm, pnpm, yarn or bun), `make` targets,
+  `pytest` and `pip install` for Python, `cargo`, `go`, `docker compose`, and git commands with your current
+  branch. Type `smartsh here` to see what it found. Turn it off with `folder_suggestions_enabled` in the config.
 - **Suggestions.** Press `Ctrl+Space` for a menu. Your own history is ranked first, then the rest
   of what is on your `PATH`. Ghost text from history shows as you type.
 - **Short explanations.** A one-line hint on the right says what the command you are typing does.

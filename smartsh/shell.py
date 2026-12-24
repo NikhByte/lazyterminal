@@ -19,6 +19,7 @@ from prompt_toolkit.shortcuts import confirm
 from .autocorrect import maybe_autocorrect
 from .config import CONFIG_PATH, ensure_config, load_config
 from .explain import explain_failure
+from .project import ProjectCache
 from .defaults import BUILTINS, COMMAND_HINTS, DANGEROUS_PREFIXES
 from .personalization import (
     LEARNING_PATH,
@@ -46,7 +47,8 @@ class SmartCompleter(Completer):
         suggestions = self.shell.rank_candidates(query)
         replace_len = len(query)
         for suggestion in suggestions:
-            yield Completion(suggestion, start_position=-replace_len)
+            source = self.shell.suggestion_source(suggestion)
+            yield Completion(suggestion, start_position=-replace_len, display_meta=source or "")
 
 
 class SmartShell:
@@ -61,6 +63,8 @@ class SmartShell:
         self.last_successful_base: str | None = None
         self.pending_sensitive_confirmation: str | None = None
         self.command_cache = self._build_command_cache()
+        self.project_cache = ProjectCache()
+        self._folder_sources: dict[str, str] = {}
         self.session = PromptSession(
             history=FileHistory(str(HISTORY_PATH)),
             auto_suggest=AutoSuggestFromHistory(),
@@ -85,17 +89,54 @@ class SmartShell:
         commands.update(BUILTINS.keys())
         return sorted(commands)
 
-    def rank_candidates(self, query: str) -> list[str]:
-        if not self.cfg.get("learning_enabled", True):
-            return [cmd for cmd in self.command_cache if not query or query in cmd][: int(self.cfg.get("learning_top_n", 12))]
+    def folder_suggestions(self, query: str) -> list[tuple[str, str]]:
+        """Commands that fit the current folder (package.json scripts, make targets, git ...)."""
+        if not self.cfg.get("folder_suggestions_enabled", True):
+            return []
+        ctx = self.project_cache.get(str(Path.cwd()))
+        q = query.strip().lower()
+        if not q:
+            return list(ctx.commands.items())
+        starts = [(c, src) for c, src in ctx.commands.items() if c.lower().startswith(q)]
+        within = [(c, src) for c, src in ctx.commands.items() if q in c.lower() and not c.lower().startswith(q)]
+        return starts + within
 
-        return self.learning_store.rank(
-            query=query,
-            candidates=self.command_cache,
-            cwd=str(Path.cwd()),
-            previous_base=self.last_successful_base,
-            top_n=int(self.cfg.get("learning_top_n", 12)),
-        )
+    def suggestion_source(self, suggestion: str) -> str | None:
+        return self._folder_sources.get(suggestion)
+
+    def rank_candidates(self, query: str) -> list[str]:
+        top_n = int(self.cfg.get("learning_top_n", 12))
+        folder = self.folder_suggestions(query)
+        self._folder_sources = dict(folder)
+        first = [cmd for cmd, _ in folder]
+
+        if not self.cfg.get("learning_enabled", True):
+            rest = [cmd for cmd in self.command_cache if not query or query in cmd]
+        else:
+            rest = self.learning_store.rank(
+                query=query,
+                candidates=self.command_cache,
+                cwd=str(Path.cwd()),
+                previous_base=self.last_successful_base,
+                top_n=top_n,
+            )
+        # the folder's own commands come first; the menu grows to show them all (up to 20)
+        merged = first + [cmd for cmd in rest if cmd not in self._folder_sources]
+        return merged[: max(top_n, min(len(first), 20))]
+
+    def _describe_folder(self) -> None:
+        ctx = self.project_cache.get(str(Path.cwd()))
+        if not self.cfg.get("folder_suggestions_enabled", True):
+            print("Folder suggestions are off (folder_suggestions_enabled in the config).")
+            return
+        if not ctx.commands:
+            print("Nothing project-specific found in this folder.")
+            return
+        print("This folder: " + ", ".join(ctx.kinds))
+        print("Suggested first (Ctrl+Space):")
+        width = max(len(c) for c in ctx.commands)
+        for cmd, src in ctx.commands.items():
+            print(f"  {cmd:<{width}}  from {src}")
 
     def _prompt(self) -> HTML:
         cwd = Path.cwd().name
@@ -159,6 +200,9 @@ class SmartShell:
             print("smartsh built-ins:")
             for cmd, desc in BUILTINS.items():
                 print(f"  {cmd:14} {desc}")
+            return True
+        if line == "smartsh here":
+            self._describe_folder()
             return True
         if line == "smartsh config":
             print(str(CONFIG_PATH))
