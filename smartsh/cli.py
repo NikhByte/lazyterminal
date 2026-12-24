@@ -21,6 +21,7 @@ USAGE = """usage: smartsh [--no-explain] [--help] [--version] [command]
   undo                  bring back what the last rm in the smartsh shell deleted
   trash [empty]         list what undo can bring back, or delete it for good
   dirs                  list the folders you use most (j NAME jumps to one); dirs reset forgets them
+  history [WORDS]       search the commands that worked in the smartsh shell, and print the one you pick
   fixes [reset]         list what fixed failed commands in your folders, or forget it
   stats [DAYS]          what smartsh did for you this week; stats reset forgets it
   set [NAME on|off]     list the on/off settings, or change one: smartsh set confirm_guesses off
@@ -72,6 +73,10 @@ def main(argv: list[str] | None = None) -> int:
         from .dirs import dirs_main
 
         return dirs_main(args[1:])
+    if args[0] == "history":
+        from .history import history_main
+
+        return history_main(args[1:])
     if args[0] == "fixes":
         from .fixes import fixes_main
 

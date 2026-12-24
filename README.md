@@ -75,6 +75,8 @@ beyond typos.
   remembers it for that folder. After the next failure it says so. See [What fix memory keeps](#what-fix-memory-keeps).
 - **Check before running.** The `smartsh` shell warns before a project command that will likely fail, for example
   because `node_modules` is missing. See [What is checked before running](#what-is-checked-before-running).
+- **History search.** `smartsh history [words]` opens a list of commands that worked before, this folder's first.
+  See [Searching past commands](#searching-past-commands).
 - **Folder typos.** `cd botcontrl` finds `BotControl` and goes there. With several close matches
   it lists them instead of guessing.
 - **Folder-aware suggestions.** Inside a project, the menu offers that project's own commands first, each
@@ -223,6 +225,24 @@ Heads up: node_modules is missing, so npm run dev will likely fail. Install firs
 The command still runs. Each warning is shown once per folder until you leave the shell. Turn it off with
 `smartsh set project_checks_enabled off`.
 
+### Searching past commands
+
+```text
+smartsh app > smartsh history docker
+search: docker
+> docker compose up -d  here 6x
+  docker compose logs -f web  here 2x
+  docker system prune  1x
+3 in all folders, this one first.  Enter: take it  Tab: this folder/all  Esc: cancel
+```
+
+- Type to narrow the list. Every word has to be in the command, in any order.
+- `Tab` switches between this folder and all folders. The latest commands are on top.
+- In the `smartsh` shell, `Enter` puts the command on the prompt, so you can edit it before you run it.
+- In your normal terminal the chosen command is printed. The list holds what worked in the `smartsh` shell, because
+  only that shell records commands.
+- Turn it off with `smartsh set history_search_enabled off`.
+
 ### What the preview counts
 
 - Files and their sizes. A link counts as one file, and what it points to is not counted. Files that are changed
@@ -271,6 +291,7 @@ on/off. Run `smartsh reload` inside the shell after editing it.
 | `confirm_dangerous` | The second look at risky commands |
 | `fix_memory_enabled` | Remembering what fixed a failed command |
 | `project_checks_enabled` | Warnings before a project command that will likely fail |
+| `history_search_enabled` | The search in `smartsh history` |
 | `damage_preview_enabled` | How much a risky `rm` or `git clean` would delete |
 | `undo_enabled`, `trash_days` | Undo for `rm`, and how long deleted files are kept |
 | `custom_commands` | Extra commands to offer in suggestions |

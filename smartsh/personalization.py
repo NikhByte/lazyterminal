@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import difflib
-import json
 import math
 import os
 import re
@@ -13,8 +12,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterable
 
+from .storage import DATA_DIR, read_json, update_json
+
 SCHEMA_VERSION = 1
-LEARNING_PATH = Path.home() / ".local" / "share" / "smartsh" / "learning.json"
+LEARNING_PATH = DATA_DIR / "learning.json"
 
 
 # not worth offering again: trivial, or (cd) only right in the folder it was typed in
@@ -44,6 +45,17 @@ def default_learning_data() -> dict:
         "updated_at": _to_iso(_utc_now()),
         "commands": {},
     }
+
+
+def _is_usable(data: dict) -> bool:
+    return data.get("schema_version") == SCHEMA_VERSION and isinstance(data.get("commands"), dict)
+
+
+def _make_usable(data: dict) -> None:
+    if not _is_usable(data):
+        data.clear()
+        data.update(default_learning_data())
+    data["commands"] = {cmd: entry for cmd, entry in data["commands"].items() if isinstance(entry, dict)}
 
 
 def _extract_base_command(line: str) -> str:
@@ -90,31 +102,19 @@ class PersonalizationStore:
         self.data = self._load_or_reset()
 
     def _load_or_reset(self) -> dict:
-        self.data_path.parent.mkdir(parents=True, exist_ok=True)
-        if not self.data_path.exists():
-            data = default_learning_data()
-            self._write(data)
-            return data
-
-        try:
-            raw = json.loads(self.data_path.read_text(encoding="utf-8"))
-            if not isinstance(raw, dict):
-                raise ValueError("learning data must be object")
-            if raw.get("schema_version") != SCHEMA_VERSION or not isinstance(raw.get("commands"), dict):
-                raise ValueError("unsupported schema")
-            raw.setdefault("updated_at", _to_iso(_utc_now()))
-            return raw
-        except (OSError, json.JSONDecodeError, ValueError):
-            data = default_learning_data()
-            self._write(data)
-            return data
-
-    def _write(self, data: dict) -> None:
-        data["updated_at"] = _to_iso(_utc_now())
-        self.data_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        data = read_json(self.data_path)
+        if not _is_usable(data):
+            update_json(self.data_path, _make_usable)
+            data = read_json(self.data_path)
+        _make_usable(data)  # it is still unusable when the file cannot be written
+        return data
 
     def save(self) -> None:
-        self._write(self.data)
+        def replace(data: dict) -> None:
+            data.clear()
+            data.update(self.data, updated_at=_to_iso(_utc_now()))
+
+        update_json(self.data_path, replace)
 
     def reset(self) -> None:
         self.data = default_learning_data()
@@ -129,31 +129,37 @@ class PersonalizationStore:
         if not base:
             return
 
-        commands = self.data.setdefault("commands", {})
-        entry = commands.setdefault(
-            cmd,
-            {
-                "base": base,
-                "count": 0,
-                "last_used": None,
-                "cwd_counts": {},
-                "prev_counts": {},
-            },
-        )
+        def count(data: dict) -> None:
+            _make_usable(data)
+            commands = data.setdefault("commands", {})
+            entry = commands.setdefault(
+                cmd,
+                {
+                    "base": base,
+                    "count": 0,
+                    "last_used": None,
+                    "cwd_counts": {},
+                    "prev_counts": {},
+                },
+            )
 
-        entry["base"] = base
-        entry["count"] = int(entry.get("count", 0)) + 1
-        entry["last_used"] = _to_iso(_utc_now())
+            entry["base"] = base
+            entry["count"] = int(entry.get("count", 0)) + 1
+            entry["last_used"] = _to_iso(_utc_now())
 
-        cwd_counts = entry.setdefault("cwd_counts", {})
-        if cwd:
-            cwd_counts[cwd] = int(cwd_counts.get(cwd, 0)) + 1
+            cwd_counts = entry.setdefault("cwd_counts", {})
+            if cwd:
+                cwd_counts[cwd] = int(cwd_counts.get(cwd, 0)) + 1
 
-        prev_counts = entry.setdefault("prev_counts", {})
-        if previous_base:
-            prev_counts[previous_base] = int(prev_counts.get(previous_base, 0)) + 1
+            prev_counts = entry.setdefault("prev_counts", {})
+            if previous_base:
+                prev_counts[previous_base] = int(prev_counts.get(previous_base, 0)) + 1
+            data["updated_at"] = entry["last_used"]
+            self.data = data
 
-        self.save()
+        # counted on what the file holds now, so two open shells keep each other's commands
+        if not update_json(self.data_path, count):
+            count(self.data)
 
     def learned_commands(self) -> list[str]:
         """Whole commands that worked before, as typed."""

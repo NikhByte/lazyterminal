@@ -25,7 +25,7 @@ from .config import CONFIG_PATH, ensure_config, load_config
 from .explain import explain_failure
 from .preview import preview
 from .project import ProjectCache
-from . import dirs, fixes, howto, stats, trash
+from . import dirs, fixes, history, howto, stats, trash
 from .defaults import BUILTINS, COMMAND_HINTS, EVERYDAY
 from .flags import MAX_LENGTH, explain_flags
 from .personalization import (
@@ -81,6 +81,7 @@ class SmartShell:
         self.overrides = dict(overrides or {})
         self.fix_tracker = fixes.FixTracker()
         self.shown_warnings: set[tuple[str, str]] = set()  # folder and kind, once per session
+        self.next_line = ""  # put on the next prompt, for editing
         self.last_failure: tuple[str, int, str] | None = None  # line, exit code, folder; for `why`
         self.previous_folder: str | None = None  # for `cd -`
         self.cfg = {**ensure_config(), **self.overrides}
@@ -312,6 +313,9 @@ class SmartShell:
         if words[:1] == ["j"]:
             self._jump(words[1:])
             return True
+        if words[:2] == ["smartsh", "history"]:
+            self._history(" ".join(words[2:]))
+            return True
         if words[:1] == ["smartsh"] and words[1:2] and words[1] in {"dirs", "stats", "explain", "doctor", "set", "undo", "trash", "fixes"}:
             from .cli import main as cli_main
 
@@ -355,6 +359,16 @@ class SmartShell:
             print("Reset learned command history.")
             return True
         return False
+
+    def _history(self, query: str) -> None:
+        if not self.cfg.get("history_search_enabled", True):
+            print(history.OFF)
+            return
+        past = history.load(os.getcwd(), self._denylist(), self.learning_store.data_path)
+        if past:
+            self.next_line = history.search(past, query) or ""
+        else:
+            print(history.EMPTY)
 
     def _finished(self, line: str, code: int) -> None:
         """After every command: remember it for `why`, and notice when something fixed an earlier failure."""
@@ -561,7 +575,10 @@ class SmartShell:
         self._show_banner()
         while True:
             try:
-                line = self.session.prompt(self._prompt(), rprompt=lambda: self._right_prompt()).strip()
+                ready, self.next_line = self.next_line, ""
+                line = self.session.prompt(
+                    self._prompt(), rprompt=lambda: self._right_prompt(), default=ready
+                ).strip()
             except KeyboardInterrupt:
                 print("Use 'exit' to quit.")
                 continue

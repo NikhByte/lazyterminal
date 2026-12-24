@@ -135,6 +135,7 @@ BUILTINS = {
     "smartsh here": "Show what smartsh found in this folder",
     "j": "Jump to a folder you use: j api",
     "smartsh dirs": "List the folders you use most",
+    "smartsh history": "Search the commands that worked before",
     "smartsh fixes": "List what fixed failed commands before",
     "smartsh stats": "What smartsh did for you this week",
     "smartsh explain": "Explain an exit code or an error message",
