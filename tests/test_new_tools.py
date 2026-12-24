@@ -267,6 +267,10 @@ class ShellTests(unittest.TestCase):
             p = patch.object(target, name, self.root / f"{name}.json")
             p.start()
             self.addCleanup(p.stop)
+        self.history = self.root / "history"
+        p = patch.object(shell_mod, "HISTORY_PATH", self.history)
+        p.start()
+        self.addCleanup(p.stop)
         self.shell = shell_mod.SmartShell()
         self.shell.learning_store = PersonalizationStore(self.root / "learning.json")
         (self.root / "my-api").mkdir()
@@ -327,6 +331,21 @@ class ShellTests(unittest.TestCase):
         out = self._run_lines("echo password\recho password\ryexit\r")
         self.assertIn("Blocked sensitive command", out)
         self.assertEqual(out.count("RAN echo password"), 1)
+
+    def test_sensitive_lines_are_not_written_to_the_history_file(self) -> None:
+        self._run_lines("echo hello\recho password\recho password\ryexit\r")
+        saved = self.history.read_text(encoding="utf-8")
+        self.assertIn("+echo hello", saved)
+        self.assertNotIn("password", saved)
+
+    def test_history_follows_the_config_and_keeps_the_line_for_the_up_arrow(self) -> None:
+        history = self.shell.session.history
+        self.shell.cfg = {**self.shell.cfg, "learning_denylist_patterns": ["mycompany"]}  # as after a reload
+        history.append_string("ssh mycompany-box")
+        history.append_string("ls -la")
+        self.assertNotIn("mycompany", self.history.read_text(encoding="utf-8"))
+        self.assertIn("ls -la", self.history.read_text(encoding="utf-8"))
+        self.assertIn("ssh mycompany-box", history.get_strings())
 
     def test_flag_hint_and_odd_folder_names(self) -> None:
         self.assertIn("extract", self.shell._short_command_explanation("tar -xzf a.tgz"))

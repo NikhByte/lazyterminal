@@ -8,6 +8,7 @@ import shlex
 import subprocess
 import difflib
 from pathlib import Path
+from typing import Callable
 
 from prompt_toolkit import PromptSession
 from prompt_toolkit.auto_suggest import AutoSuggestFromHistory
@@ -42,6 +43,21 @@ WELCOME = """Welcome to smartsh. Three things to know:
   - Type 'exit' to leave."""
 
 
+class PrivateHistory(FileHistory):
+    """Line history that never writes a sensitive-looking line to disk.
+
+    Such a line can still be recalled with the up arrow until the shell exits: smartsh asks for it twice.
+    """
+
+    def __init__(self, filename: str, is_sensitive: Callable[[str], bool]) -> None:
+        self._is_sensitive = is_sensitive
+        super().__init__(filename)
+
+    def store_string(self, string: str) -> None:
+        if not self._is_sensitive(string):
+            super().store_string(string)
+
+
 class SmartCompleter(Completer):
     def __init__(self, shell: "SmartShell") -> None:
         self.shell = shell
@@ -70,7 +86,7 @@ class SmartShell:
         self.project_cache = ProjectCache()
         self._folder_sources: dict[str, str] = {}
         self.session = PromptSession(
-            history=FileHistory(str(HISTORY_PATH)),
+            history=PrivateHistory(str(HISTORY_PATH), self._is_sensitive),
             auto_suggest=AutoSuggestFromHistory(),
             completer=SmartCompleter(self),
             complete_while_typing=True,
@@ -289,10 +305,7 @@ class SmartShell:
     def _should_learn(self, line: str) -> bool:
         if not self.cfg.get("learning_enabled", True):
             return False
-        denylist_patterns = self.cfg.get("learning_denylist_patterns", [])
-        if not isinstance(denylist_patterns, list):
-            denylist_patterns = []
-        return not is_sensitive_command(line, denylist_patterns)
+        return not self._is_sensitive(line)
 
     def _is_sensitive(self, line: str) -> bool:
         denylist_patterns = self.cfg.get("learning_denylist_patterns", [])

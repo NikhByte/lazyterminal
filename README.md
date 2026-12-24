@@ -86,7 +86,8 @@ beyond typos.
 - **A second look at risky commands.** `rm -rf` on wide targets, any `sudo rm`, `mkfs`, `dd`, `shutdown`,
   `git push --force`, `git reset --hard`, `git clean -f`, `chmod -R 777` and `docker system prune` say why
   they are risky and ask first. Commands containing words like `password`, `token` or `api_key` are held
-  back until you run the same line again. In your normal terminal only commands that smartsh fixed are
+  back until you run the same line again, and are never saved to smartsh's own history or learning files.
+  In your normal terminal only commands that smartsh fixed are
   checked; it does not watch what you type correctly.
 
 ## Install
