@@ -76,7 +76,8 @@ beyond typos.
 
 Needs Linux or macOS, bash and Python 3.10 or newer.
 
-One line (uses pipx, so it stays out of your system Python):
+One line. It uses pipx if you have it; if not, it makes its own private Python environment, so it
+never touches your system Python and needs no sudo:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/NikhByte/lazyterminal/main/get.sh | sh
@@ -92,7 +93,7 @@ Then open a new terminal and run `smartsh` (or `lazyterminal`, the same program)
 does not work, run `smartsh doctor`. It checks Python, bash and your `PATH` and prints a fix for
 each problem. Type `help` inside for the built-ins, and `exit` to leave.
 
-To remove it: `pipx uninstall lazyterminal`.
+To remove it: `pipx uninstall lazyterminal` (the installer prints the right command for how it installed).
 
 ### From a clone
 

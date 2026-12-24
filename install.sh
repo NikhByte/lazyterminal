@@ -28,7 +28,7 @@ cp -r "${PROJECT_DIR}/smartsh" "${INSTALL_ROOT}/app/"
 cat > "${WRAPPER}" <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
-PYTHONPATH="${INSTALL_ROOT}/app" exec "${VENV_DIR}/bin/python" -m smartsh.shell
+PYTHONPATH="${INSTALL_ROOT}/app" exec "${VENV_DIR}/bin/python" -m smartsh.cli "\$@"
 EOF
 chmod +x "${WRAPPER}"
 

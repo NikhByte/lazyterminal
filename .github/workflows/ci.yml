@@ -55,6 +55,12 @@ jobs:
         run: python tests/e2e_integration.py zsh
       - name: bash integration (system bash)
         run: python tests/e2e_integration.py bash /bin/bash
+      - name: Install without pipx (private environment)
+        run: |
+          H="$RUNNER_TEMP/nopipx-home"; mkdir -p "$H"
+          HOME="$H" LAZYTERMINAL_NO_PIPX=1 LAZYTERMINAL_SOURCE="$PWD" sh get.sh
+          HOME="$H" "$H/.local/bin/smartsh" --version
+          HOME="$H" "$H/.local/bin/smartsh" doctor || true
 
   debian:
     runs-on: ubuntu-latest
