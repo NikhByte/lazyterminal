@@ -20,6 +20,7 @@ from prompt_toolkit.key_binding import KeyBindings
 from prompt_toolkit.shortcuts import confirm
 
 from .autocorrect import is_guess, maybe_autocorrect
+from .checks import find_warnings
 from .config import CONFIG_PATH, ensure_config, load_config
 from .explain import explain_failure
 from .preview import preview
@@ -79,6 +80,7 @@ class SmartShell:
     def __init__(self, overrides: dict | None = None) -> None:
         self.overrides = dict(overrides or {})
         self.fix_tracker = fixes.FixTracker()
+        self.shown_warnings: set[tuple[str, str]] = set()  # folder and kind, once per session
         self.last_failure: tuple[str, int, str] | None = None  # line, exit code, folder; for `why`
         self.previous_folder: str | None = None  # for `cd -`
         self.cfg = {**ensure_config(), **self.overrides}
@@ -527,6 +529,10 @@ class SmartShell:
             if removal:
                 return self._remove(line, removal)
             print("Note: undo does not cover this line.")
+
+        if self.cfg.get("project_checks_enabled", True):
+            for warning in find_warnings(line, os.getcwd(), self.shown_warnings):
+                print(f"Heads up: {warning}")
 
         shell = os.environ.get("SHELL", "/bin/bash")
         result = subprocess.run([shell, "-lc", line], check=False)

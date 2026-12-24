@@ -73,6 +73,8 @@ beyond typos.
   `This affects: 214 files, 1.2 GB, 3 with changes not saved in git`. See [What the preview counts](#what-the-preview-counts).
 - **Fix memory.** When `npm start` fails, `npm install` runs and `npm start` then works, the `smartsh` shell
   remembers it for that folder. After the next failure it says so. See [What fix memory keeps](#what-fix-memory-keeps).
+- **Check before running.** The `smartsh` shell warns before a project command that will likely fail, for example
+  because `node_modules` is missing. See [What is checked before running](#what-is-checked-before-running).
 - **Folder typos.** `cd botcontrl` finds `BotControl` and goes there. With several close matches
   it lists them instead of guessing.
 - **Folder-aware suggestions.** Inside a project, the menu offers that project's own commands first, each
@@ -205,6 +207,22 @@ Last time npm start failed here, this fixed it: npm install
 - It never runs the fix for you. `smartsh fixes` lists them.
 - Turn it off with `smartsh set fix_memory_enabled off`.
 
+### What is checked before running
+
+```text
+smartsh app > npm run dev
+Heads up: node_modules is missing, so npm run dev will likely fail. Install first: npm install
+```
+
+- `node_modules` is missing before an npm, pnpm, yarn or bun script of a project that has dependencies.
+- `.env` is missing, but there is a `.env.example` (or `.env.sample`, `.env.template`).
+- The folder has a `.venv` (or `venv`) that is not active, and you run a tool that it contains.
+- The port is already in use. This is only checked when the port is certain: it is on the command line or in the
+  `package.json` script, or it is the fixed default of `python3 -m http.server` or Django's `runserver`.
+
+The command still runs. Each warning is shown once per folder until you leave the shell. Turn it off with
+`smartsh set project_checks_enabled off`.
+
 ### What the preview counts
 
 - Files and their sizes. A link counts as one file, and what it points to is not counted. Files that are changed
@@ -252,6 +270,7 @@ on/off. Run `smartsh reload` inside the shell after editing it.
 | `error_explain_enabled` | The line after a failed command |
 | `confirm_dangerous` | The second look at risky commands |
 | `fix_memory_enabled` | Remembering what fixed a failed command |
+| `project_checks_enabled` | Warnings before a project command that will likely fail |
 | `damage_preview_enabled` | How much a risky `rm` or `git clean` would delete |
 | `undo_enabled`, `trash_days` | Undo for `rm`, and how long deleted files are kept |
 | `custom_commands` | Extra commands to offer in suggestions |

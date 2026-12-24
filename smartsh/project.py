@@ -64,7 +64,7 @@ def _git_branch(git_path: Path) -> str | None:
     return None
 
 
-def _package_manager(folder: Path) -> str:
+def package_manager(folder: Path) -> str:
     if (folder / "pnpm-lock.yaml").exists():
         return "pnpm"
     if (folder / "yarn.lock").exists():
@@ -72,6 +72,13 @@ def _package_manager(folder: Path) -> str:
     if (folder / "bun.lockb").exists() or (folder / "bun.lock").exists():
         return "bun"
     return "npm"
+
+
+def env_example(folder: Path) -> str | None:
+    """The example to copy, when the folder has one but no .env yet."""
+    if (folder / ".env").exists():
+        return None
+    return next((n for n in (".env.example", ".env.sample", ".env.template") if (folder / n).is_file()), None)
 
 
 def _add_git(ctx: ProjectContext, folder: Path) -> None:
@@ -93,7 +100,7 @@ def _add_node(ctx: ProjectContext, folder: Path) -> None:
     pkg = folder / "package.json"
     if not pkg.is_file():
         return
-    pm = _package_manager(folder)
+    pm = package_manager(folder)
     ctx.kinds.append(f"Node.js project ({pm})")
     try:
         data = json.loads(pkg.read_text(encoding="utf-8"))
@@ -202,11 +209,9 @@ def _add_setup(ctx: ProjectContext, folder: Path) -> None:
             if wanted and len(wanted[0]) <= 20:
                 ctx.kinds.append(f"wants Node.js {wanted[0]} ({name})")
             break
-    if not (folder / ".env").exists():
-        for name in (".env.example", ".env.sample", ".env.template"):
-            if (folder / name).is_file():
-                ctx.add(f"cp {name} .env", "no .env yet")
-                break
+    example = env_example(folder)
+    if example:
+        ctx.add(f"cp {example} .env", "no .env yet")
     if any(folder.glob("*.tf")):
         ctx.kinds.append("Terraform")
         for cmd in ("terraform plan", "terraform init", "terraform validate", "terraform fmt"):

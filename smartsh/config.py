@@ -22,6 +22,7 @@ def default_config() -> dict:
         "confirm_dangerous": True,
         "damage_preview_enabled": True,
         "fix_memory_enabled": True,
+        "project_checks_enabled": True,
         "undo_enabled": True,
         "trash_days": 30,
         "typo_map": DEFAULT_TYPO_MAP,

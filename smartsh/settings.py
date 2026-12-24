@@ -13,6 +13,7 @@ SWITCHES = {
     "confirm_guesses": "ask before running a guessed correction",
     "confirm_dangerous": "ask before risky commands",
     "fix_memory_enabled": "remember what fixed a failed command",
+    "project_checks_enabled": "warn before a project command that will likely fail",
     "damage_preview_enabled": "say how much a risky rm or git clean would delete",
     "undo_enabled": "keep files deleted with rm, for undo",
     "command_explain_enabled": "show the hint on the right",
