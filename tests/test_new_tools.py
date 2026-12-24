@@ -174,7 +174,7 @@ class FlagTests(unittest.TestCase):
             ("git commit -am 'x -z'", "a = all tracked changes, m = message"),
             ("head -n10 f", "n = number of lines"),
             ("git push --force", "--force = overwrite the remote"),
-            ("find . -name x", None), ("tar -", None), ("ls", None), ("ls --", None),
+            ("find . -name x", "name = by name"), ("tar -", None), ("ls", None), ("ls --", None),
         ):
             with self.subTest(line=line):
                 self.assertEqual(explain_flags(line), expected)

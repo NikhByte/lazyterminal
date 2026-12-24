@@ -27,6 +27,10 @@ STEPS = [
     ("{init}", []),
     ("gti --version", ["autocorrect [mapped 'gti' -> 'git']", "git version"]),
     ("zzzznotacmd", ["not found"]),
+    ("how much free disk space", ["df -h", "Run: df -h"]),
+    ("n", []),
+    ("how much free disk space", ["Run: df -h"]),
+    ("y", ["Filesystem"]),
     ("unamee -s", ["Did you mean: uname -s"]),
     ("n", ["not found"]),
     ("unamee -s", ["Did you mean: uname -s"]),
@@ -127,7 +131,7 @@ def run(name: str, shell_path: str) -> int:
         print("--- transcript ---")
         print(transcript)
         return 1
-    print("ok: typo fixes, not-found fallback, why and j all behaved as expected")
+    print("ok: typo fixes, not-found fallback, why, how and j all behaved as expected")
     return 0
 
 

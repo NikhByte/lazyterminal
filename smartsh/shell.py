@@ -11,9 +11,9 @@ import difflib
 from pathlib import Path
 from typing import Callable
 
-from prompt_toolkit import PromptSession
+from prompt_toolkit import PromptSession, prompt
 from prompt_toolkit.auto_suggest import AutoSuggestFromHistory
-from prompt_toolkit.completion import Completer, Completion
+from prompt_toolkit.completion import Completer, Completion, PathCompleter
 from prompt_toolkit.formatted_text import HTML
 from prompt_toolkit.history import FileHistory
 from prompt_toolkit.key_binding import KeyBindings
@@ -23,7 +23,7 @@ from .autocorrect import is_guess, maybe_autocorrect
 from .config import CONFIG_PATH, ensure_config, load_config
 from .explain import explain_failure
 from .project import ProjectCache
-from . import dirs, stats
+from . import dirs, howto, stats, trash
 from .defaults import BUILTINS, COMMAND_HINTS, EVERYDAY
 from .flags import MAX_LENGTH, explain_flags
 from .personalization import (
@@ -77,6 +77,7 @@ class SmartCompleter(Completer):
 class SmartShell:
     def __init__(self, overrides: dict | None = None) -> None:
         self.overrides = dict(overrides or {})
+        self.previous_folder: str | None = None  # for `cd -`
         self.cfg = {**ensure_config(), **self.overrides}
         HISTORY_PATH.parent.mkdir(parents=True, exist_ok=True)
         self.learning_store = PersonalizationStore(
@@ -237,6 +238,8 @@ class SmartShell:
         flags = explain_flags(stripped, min(room, MAX_LENGTH))
         if flags:
             return flags
+        if first == "how":
+            return "find a command in plain words"
         if first == "j":
             return "jump to a folder you use"
         if pair in COMMAND_HINTS:
@@ -271,7 +274,9 @@ class SmartShell:
         return risk_reason(line) is not None
 
     def _change_folder(self, folder: str) -> None:
+        before = os.getcwd()
         os.chdir(folder)
+        self.previous_folder = before
         if self.cfg.get("folder_jump_enabled", True):
             dirs.add_folder(os.getcwd())
 
@@ -290,17 +295,24 @@ class SmartShell:
         if line == "help":
             print("smartsh built-ins:")
             for cmd, desc in BUILTINS.items():
-                print(f"  {cmd:14} {desc}")
+                print(f"  {cmd:24} {desc}")
             return True
         words = line.split()
+        if line == "undo":
+            trash.undo()
+            return True
         if words[:1] == ["j"]:
             self._jump(words[1:])
             return True
-        if words[:1] == ["smartsh"] and words[1:2] and words[1] in {"dirs", "stats", "explain", "doctor", "set"}:
+        if words[:1] == ["smartsh"] and words[1:2] and words[1] in {"dirs", "stats", "explain", "doctor", "set", "undo", "trash"}:
             from .cli import main as cli_main
 
+            rest = line.split(None, 2)[2:]
             try:
-                cli_main(shlex.split(line)[1:])
+                parts = shlex.split(line)[1:]
+                if words[1] == "explain" and len(parts) > 2 and not parts[1].isdigit():
+                    parts = ["explain", *rest]  # a whole command, with its quotes and pipes as typed
+                cli_main(parts)
             except ValueError:  # an open quote in a pasted error message
                 cli_main(words[1:])
             if words[1] == "set":  # takes effect right away in this shell
@@ -335,6 +347,49 @@ class SmartShell:
             print("Reset learned command history.")
             return True
         return False
+
+    def _how(self, question: str) -> str | None:
+        """`how unzip a file`: show the command, fill in the blanks, and return it when the answer is yes."""
+
+        def ask_text(label: str) -> str:
+            try:
+                return prompt(label, completer=PathCompleter(expanduser=True), complete_while_typing=False)
+            except (KeyboardInterrupt, EOFError):
+                return ""
+
+        if not question:
+            print("Say what you want to do: how unzip a file")
+            return None
+        return howto.answer(question, print, ask_text, self._ask)
+
+    def _remove(self, line: str, removal: trash.Removal) -> bool:
+        """rm with undo. Same rules as rm: a folder needs -r, a missing file is an error without -f."""
+        ok, paths = True, []
+        for path in removal.paths:
+            if not os.path.lexists(path):
+                if not removal.force:
+                    print(f"rm: cannot remove '{path}': No such file or directory")
+                    ok = False
+            elif os.path.isdir(path) and not os.path.islink(path) and not removal.recursive:
+                print(f"rm: '{path}' is a folder. To delete it with everything in it: rm -r {shlex.quote(path)}")
+                ok = False
+            else:
+                paths.append(path)
+        moved, failed = trash.move_to_trash(paths) if paths else ([], [])
+        if moved:
+            print(f"Deleted {moved[0] if len(moved) == 1 else f'{len(moved)} items'}. Type undo to bring it back."
+                  .replace("bring it", "bring it" if len(moved) == 1 else "bring them"))
+        if failed:
+            print(f"Could not keep {', '.join(failed[:3])}{' and more' if len(failed) > 3 else ''} for undo.")
+            if self._ask("Delete for good?"):
+                flags = ["-r"] * removal.recursive + ["-f"] * removal.force
+                ok = subprocess.run(["rm", *flags, "--", *failed], check=False).returncode == 0 and ok
+            else:
+                ok = False
+        if ok:
+            self._record_learning(line)
+        trash.purge(float(self.cfg.get("trash_days", 30)))
+        return ok
 
     def _should_learn(self, line: str) -> bool:
         if not self.cfg.get("learning_enabled", True):
@@ -399,9 +454,14 @@ class SmartShell:
 
         if parts[0] == "cd":
             target = parts[1] if len(parts) > 1 else str(Path.home())
+            back = target == "-"
+            if back:
+                target = self.previous_folder or "."
             try:
                 self._change_folder(os.path.expanduser(target))
                 self._record_learning(line)
+                if back:
+                    print(os.getcwd())
                 return True
             except OSError as exc:
                 print(f"cd: {exc}")
@@ -432,6 +492,12 @@ class SmartShell:
                 elif self.cfg.get("error_explain_enabled", True):
                     print("explain: No similar directories found.")
                 return False
+
+        if self.cfg.get("undo_enabled", True) and trash.uses_rm(line):
+            removal = trash.parse_rm(line)
+            if removal:
+                return self._remove(line, removal)
+            print("Note: undo does not cover this line.")
 
         shell = os.environ.get("SHELL", "/bin/bash")
         result = subprocess.run([shell, "-lc", line], check=False)
@@ -471,6 +537,13 @@ class SmartShell:
                 continue
             if line in {"exit", "quit"}:
                 return 0
+
+            if line == "how" or line.startswith("how "):
+                picked = self._how(line[4:].strip())
+                if not picked:
+                    continue
+                line = picked  # goes through the same checks as a typed line
+                self.session.history.append_string(line)
 
             # built-ins first, so autocorrect never touches them
             if self._run_builtin(line):

@@ -16,7 +16,10 @@ USAGE = """usage: smartsh [--no-explain] [--help] [--version] [command]
                         in fish:                  smartsh init fish | source
   explain CODE [CMD]    explain an exit code, for example: smartsh explain 127 gti
   explain "MESSAGE"     explain an error message (use - to read it from a pipe)
-  explain tar -xzvf     say what each flag of a command means
+  explain 'COMMAND'     say what each part of a command does, for example: smartsh explain 'ls -la | wc -l'
+  how WORDS             find a command in plain words, for example: smartsh how unzip a file
+  undo                  bring back what the last rm in the smartsh shell deleted
+  trash [empty]         list what undo can bring back, or delete it for good
   dirs                  list the folders you use most (j NAME jumps to one); dirs reset forgets them
   stats [DAYS]          what smartsh did for you this week; stats reset forgets it
   set [NAME on|off]     list the on/off settings, or change one: smartsh set confirm_guesses off
@@ -52,6 +55,18 @@ def main(argv: list[str] | None = None) -> int:
         from .integration import explain_main
 
         return explain_main(args[1:])
+    if args[0] == "how":
+        from .integration import how_main
+
+        return how_main(args[1:])
+    if args == ["undo"]:
+        from .trash import undo
+
+        return undo()
+    if args[0] == "trash":
+        from .trash import trash_main
+
+        return trash_main(args[1:])
     if args[0] == "dirs":
         from .dirs import dirs_main
 

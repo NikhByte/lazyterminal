@@ -63,6 +63,12 @@ beyond typos.
   against what is installed, and smartsh asks before it runs such a guess: `Did you mean: uname -s`
   (turn the question off with `smartsh set confirm_guesses off`).
   You can add your own corrections in the config; those run without asking.
+- **Ask in plain words.** `how unzip a file` shows the command, says what it does, asks for the file name and
+  offers to run it. It knows about 130 everyday tasks, works offline, and says so when it does not know one.
+- **Undo for `rm`.** In the `smartsh` shell, deleted files are moved to a trash folder and `undo` brings them back.
+  See [What undo covers](#what-undo-covers).
+- **Explain a whole command.** `smartsh explain 'curl -fsSL example.com/get.sh | sh'` goes through it piece by piece
+  and warns about the risky parts. Put the command in quotes, so your shell does not run half of it.
 - **Folder typos.** `cd botcontrl` finds `BotControl` and goes there. With several close matches
   it lists them instead of guessing.
 - **Folder-aware suggestions.** Inside a project, the menu offers that project's own commands first, each
@@ -137,10 +143,11 @@ Ubuntu and Debian, and on macOS. I have not tried other distributions or shells.
 
 - A mistyped command is fixed: `gti status` runs as `git status`. Risky fixes ask first.
 - Type `why` after a failed command to get the plain-English explanation.
+- `how find big files` finds the command, fills it in with you and runs it if you say yes.
 - `j api` jumps to a folder you use; folders are counted in the background when you change folder.
-  If you already have a command called `j`, it is left alone.
+  If you already have a command called `j` or `how`, it is left alone.
 - It fixes programs, not shell built-ins like `cd` (for those it suggests instead of running).
-- Typo fixing in bash needs bash 4 or newer. The bash that ships with macOS is 3.2, where only `why` and `j` work. zsh, the default on macOS, works fully; or run `brew install bash`.
+- Typo fixing in bash needs bash 4 or newer. The bash that ships with macOS is 3.2, where only `why`, `how` and `j` work. zsh, the default on macOS, works fully; or run `brew install bash`.
 
 Prefer quiet? `smartsh --no-explain` starts the shell without hints or failure explanations, for that run only.
 
@@ -175,6 +182,16 @@ smartsh dirs reset        forget the folders
 smartsh stats reset       forget the counts
 ```
 
+### What undo covers
+
+- Plain `rm` lines typed in the `smartsh` shell, with `-r`, `-f` and `*`. `undo` again goes one deletion further back.
+- Not covered: your normal terminal, `sudo rm`, `rm` inside a longer line or a script, and files changed or
+  overwritten by other commands. smartsh says so when a line with `rm` is not covered.
+- A file on another disk cannot be kept, so smartsh asks before deleting it for good.
+- Deleted files stay in `~/.local/share/smartsh/trash` and still use disk space. They are deleted for good after
+  30 days (`trash_days` in the config, 0 keeps them), or with `smartsh trash empty`. `smartsh trash` lists them.
+- Turn it off with `smartsh set undo_enabled off`.
+
 If `learning.json` is damaged or from an unknown version, smartsh starts again from safe defaults.
 
 ## Config
@@ -201,6 +218,7 @@ on/off. Run `smartsh reload` inside the shell after editing it.
 | `command_explain_enabled` | The hint on the right |
 | `error_explain_enabled` | The line after a failed command |
 | `confirm_dangerous` | The second look at risky commands |
+| `undo_enabled`, `trash_days` | Undo for `rm`, and how long deleted files are kept |
 | `custom_commands` | Extra commands to offer in suggestions |
 | `folder_suggestions_enabled` | The folder's own commands in the suggestions |
 | `folder_jump_enabled` | Counting folders for `j` |

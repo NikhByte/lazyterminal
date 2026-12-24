@@ -38,6 +38,12 @@ FLAGS: dict[str, dict[str, str]] = {
         "E": "extended patterns", "F": "plain text", "o": "matched part only", "A": "lines after",
         "B": "lines before", "C": "lines around", "include": "only these files",
     },
+    "find": {
+        "name": "by name", "iname": "by name, ignoring case", "type": "only files (f) or folders (d)",
+        "size": "by size", "mtime": "by days since the last change", "empty": "only empty ones",
+        "maxdepth": "how many folders deep", "delete": "delete what is found", "exec": "run a command on each",
+        "not": "leave out what matches next",
+    },
     "chmod": {"R": "everything inside too", "v": "show each"},
     "chown": {"R": "everything inside too", "v": "show each"},
     "curl": {
@@ -104,7 +110,7 @@ FLAGS["pip3 install"] = FLAGS["pip install"]
 FLAGS["npm i"] = FLAGS["npm install"]
 
 
-def _word_meanings(word: str, table: dict[str, str]) -> list[tuple[str, str]]:
+def word_meanings(word: str, table: dict[str, str]) -> list[tuple[str, str]]:
     if word.startswith("--"):
         name = word[2:].split("=", 1)[0]
         return [(f"--{name}", table[name])] if name in table else []
@@ -119,6 +125,14 @@ def _word_meanings(word: str, table: dict[str, str]) -> list[tuple[str, str]]:
     return found
 
 
+def table_for(words: list[str]) -> tuple[dict[str, str] | None, list[str]]:
+    """The flag table for `tool` or `tool subcommand`, and the words after it."""
+    tool, args = words[0], words[1:]
+    if args and f"{tool} {args[0]}" in FLAGS:
+        return FLAGS[f"{tool} {args[0]}"], args[1:]
+    return FLAGS.get(tool), args
+
+
 def flag_meanings(line: str) -> list[tuple[str, str]]:
     """(flag, meaning) for the command being typed (the last one on a pipeline)."""
     commands = split_commands(line)
@@ -127,22 +141,20 @@ def flag_meanings(line: str) -> list[tuple[str, str]]:
     words, _ = strip_prefixes(commands[-1])
     if not words:
         return []
-    tool, args = words[0], words[1:]
-    table = FLAGS.get(tool)
-    if args and f"{tool} {args[0]}" in FLAGS:
-        table, args = FLAGS[f"{tool} {args[0]}"], args[1:]
+    tool = words[0]
+    table, args = table_for(words)
     if table is None:
         return []
 
     meanings: list[tuple[str, str]] = []
     if tool == "tar" and args and not args[0].startswith("-") and set(args[0]) <= set(_TAR):
-        meanings += _word_meanings("-" + args[0], table)  # tar xzf works without the dash
+        meanings += word_meanings("-" + args[0], table)  # tar xzf works without the dash
         args = args[1:]
     for word in args:
         if word == "--":
             break
         if word.startswith("-") and len(word) > 1:
-            meanings += _word_meanings(word, table)
+            meanings += word_meanings(word, table)
     return list(dict.fromkeys(meanings))
 
 

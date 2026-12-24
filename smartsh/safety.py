@@ -87,7 +87,7 @@ def _command_reason(words: list[str]) -> str | None:
         targets = [a for a in args if not a.startswith("-")]
         wide = {"~", "~/", ".", "./", "..", "../", "*", "./*", "$HOME", "${HOME}"}
         if recursive and any(t.startswith("/") or t in wide for t in targets):
-            return "this deletes a whole folder tree, with no undo"
+            return "this deletes a whole folder tree"
         if sudo:
             return "deleting as root skips the usual permission checks"
     if cmd == "git":

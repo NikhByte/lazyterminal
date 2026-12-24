@@ -30,6 +30,9 @@ All tests should pass before and after your change. CI runs them on Python 3.10 
 | `smartsh/dirs.py`, `smartsh/stats.py` | `j` and `smartsh stats` |
 | `smartsh/shell.py` | The interactive shell |
 | `smartsh/integration.py` | `smartsh init`, `fix` and `explain` for bash, zsh and fish |
+| `smartsh/tasks.py`, `howto.py` | `how`: the list of tasks (one line each, easy to add to) and the search |
+| `smartsh/trash.py` | Undo for `rm` |
+| `smartsh/parts.py` | `smartsh explain 'whole command'` |
 | `smartsh/settings.py` | `smartsh set`, the on/off settings |
 | `smartsh/doctor.py` | `smartsh doctor` |
 | `tests/` | Unit tests and a smoke test |

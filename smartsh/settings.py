@@ -12,6 +12,7 @@ SWITCHES = {
     "autocorrect_enabled": "fix typos before they run",
     "confirm_guesses": "ask before running a guessed correction",
     "confirm_dangerous": "ask before risky commands",
+    "undo_enabled": "keep files deleted with rm, for undo",
     "command_explain_enabled": "show the hint on the right",
     "error_explain_enabled": "explain failed commands",
     "folder_suggestions_enabled": "suggest the folder's own commands",

@@ -20,6 +20,8 @@ def default_config() -> dict:
         "command_explain_enabled": True,
         "error_explain_enabled": True,
         "confirm_dangerous": True,
+        "undo_enabled": True,
+        "trash_days": 30,
         "typo_map": DEFAULT_TYPO_MAP,
         "custom_commands": COMMON_COMMANDS,
         "folder_suggestions_enabled": True,

@@ -18,7 +18,7 @@ MANAGERS = [
 
 # program -> package, when it has the same name everywhere
 _SAME = (
-    "bat btop cmake curl ffmpeg fish fzf git gcc htop jq make ncdu nmap ranger rsync shellcheck "
+    "bat btop cmake curl fdupes ffmpeg fish fzf git gcc htop jq make ncdu nmap ranger rsync shellcheck "
     "tmux tree unzip vim wget zip zsh"
 ).split()
 
