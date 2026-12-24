@@ -198,7 +198,7 @@ class FixInTheShellTests(FixCase):
         text = self.type(shell, broke, run)
         self.assertIn(f"Last time {run} failed here, this may help: touch made", text)
         self.assertIn("this may help: touch made", self.type(shell, "why"))
-        self.assertIn("this fixed it: touch made", self.type(self.shell(), run, "touch made", run, broke, run))
+        self.assertIn("this fixed it: touch made", self.type(self.shell(undo_enabled=False), run, "touch made", run, broke, run))
 
     def test_switched_off(self) -> None:
         self.addCleanup(os.chdir, os.getcwd())
