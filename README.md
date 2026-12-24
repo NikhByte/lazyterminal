@@ -71,6 +71,8 @@ beyond typos.
   and warns about the risky parts. Put the command in quotes, so your shell does not run half of it.
 - **Damage preview.** Before a risky `rm` or `git clean`, the `smartsh` shell says what is at stake:
   `This affects: 214 files, 1.2 GB, 3 with changes not saved in git`. See [What the preview counts](#what-the-preview-counts).
+- **Fix memory.** When `npm start` fails, `npm install` runs and `npm start` then works, the `smartsh` shell
+  remembers it for that folder. After the next failure it says so. See [What fix memory keeps](#what-fix-memory-keeps).
 - **Folder typos.** `cd botcontrl` finds `BotControl` and goes there. With several close matches
   it lists them instead of guessing.
 - **Folder-aware suggestions.** Inside a project, the menu offers that project's own commands first, each
@@ -174,7 +176,7 @@ smartsh learns from commands that succeed and stores them in `~/.local/share/sma
 the command, its first word, when it was last used, how often per directory and which command came
 before it. Commands that match the denylist patterns are never stored.
 
-Two more files sit beside it. `dirs.json` counts the folders you visit, for `j`. `stats.json` counts fixes
+More files sit beside it. `dirs.json` counts the folders you visit, for `j`. `stats.json` counts fixes
 and failures for 90 days, by command name only (`npm test`), never with arguments.
 
 ```text
@@ -182,7 +184,26 @@ smartsh learning status   show what is stored
 smartsh learning reset    forget everything it learned
 smartsh dirs reset        forget the folders
 smartsh stats reset       forget the counts
+smartsh fixes reset       forget what fixed what
 ```
+
+### What fix memory keeps
+
+```text
+smartsh app > npm start
+...
+explain: The package manager reported an error. Read the first error above.
+Last time npm start failed here, this fixed it: npm install
+```
+
+- `fixes.json` holds the folder, the command that failed and the commands that ran before it worked again, as
+  typed. Commands that match the denylist patterns are never stored.
+- It learns in the `smartsh` shell only, from commands typed in the same folder and the same shell. In your normal
+  terminal, `why` shows what was learned there.
+- After one success it says "this may help", after two or more "this fixed it". A fix that stops helping is dropped.
+- Commands that only look at things (`ls`, `cat`, `git status`) and editors do not count as a fix.
+- It never runs the fix for you. `smartsh fixes` lists them.
+- Turn it off with `smartsh set fix_memory_enabled off`.
 
 ### What the preview counts
 
@@ -230,6 +251,7 @@ on/off. Run `smartsh reload` inside the shell after editing it.
 | `command_explain_enabled` | The hint on the right |
 | `error_explain_enabled` | The line after a failed command |
 | `confirm_dangerous` | The second look at risky commands |
+| `fix_memory_enabled` | Remembering what fixed a failed command |
 | `damage_preview_enabled` | How much a risky `rm` or `git clean` would delete |
 | `undo_enabled`, `trash_days` | Undo for `rm`, and how long deleted files are kept |
 | `custom_commands` | Extra commands to offer in suggestions |

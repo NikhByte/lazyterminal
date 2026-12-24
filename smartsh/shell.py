@@ -24,7 +24,7 @@ from .config import CONFIG_PATH, ensure_config, load_config
 from .explain import explain_failure
 from .preview import preview
 from .project import ProjectCache
-from . import dirs, howto, stats, trash
+from . import dirs, fixes, howto, stats, trash
 from .defaults import BUILTINS, COMMAND_HINTS, EVERYDAY
 from .flags import MAX_LENGTH, explain_flags
 from .personalization import (
@@ -78,6 +78,8 @@ class SmartCompleter(Completer):
 class SmartShell:
     def __init__(self, overrides: dict | None = None) -> None:
         self.overrides = dict(overrides or {})
+        self.fix_tracker = fixes.FixTracker()
+        self.last_failure: tuple[str, int, str] | None = None  # line, exit code, folder; for `why`
         self.previous_folder: str | None = None  # for `cd -`
         self.cfg = {**ensure_config(), **self.overrides}
         HISTORY_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -249,8 +251,8 @@ class SmartShell:
             return COMMAND_HINTS[first]
         return "run shell command"
 
-    def _plain_english_error(self, line: str, returncode: int) -> str:
-        return explain_failure(line, returncode, cwd=os.getcwd())
+    def _plain_english_error(self, line: str, returncode: int, folder: str | None = None) -> str:
+        return explain_failure(line, returncode, cwd=folder or os.getcwd())
 
     def _plain_english_cd_error(self, target: str, exc: OSError) -> str:
         expanded = os.path.expanduser(target)
@@ -299,13 +301,16 @@ class SmartShell:
                 print(f"  {cmd:24} {desc}")
             return True
         words = line.split()
+        if line == "why":
+            self._why()
+            return True
         if line == "undo":
             trash.undo()
             return True
         if words[:1] == ["j"]:
             self._jump(words[1:])
             return True
-        if words[:1] == ["smartsh"] and words[1:2] and words[1] in {"dirs", "stats", "explain", "doctor", "set", "undo", "trash"}:
+        if words[:1] == ["smartsh"] and words[1:2] and words[1] in {"dirs", "stats", "explain", "doctor", "set", "undo", "trash", "fixes"}:
             from .cli import main as cli_main
 
             rest = line.split(None, 2)[2:]
@@ -349,6 +354,27 @@ class SmartShell:
             return True
         return False
 
+    def _finished(self, line: str, code: int) -> None:
+        """After every command: remember it for `why`, and notice when something fixed an earlier failure."""
+        self.last_failure = (line, code, os.getcwd()) if code else None
+        if self.cfg.get("fix_memory_enabled", True):
+            self.fix_tracker.ran(line, code, os.getcwd(), self._denylist())
+
+    def _explain_last(self) -> None:
+        if not self.last_failure:
+            return
+        line, code, folder = self.last_failure
+        print(f"explain: {self._plain_english_error(line, code, folder)}")
+        if self.cfg.get("fix_memory_enabled", True):
+            for text in fixes.suggestion(line, folder, self._denylist()):
+                print(text)
+
+    def _why(self) -> None:
+        if self.last_failure:
+            self._explain_last()
+        else:
+            print("The last command succeeded, so there is nothing to explain.")
+
     def _how(self, question: str) -> str | None:
         """`how unzip a file`: show the command, fill in the blanks, and return it when the answer is yes."""
 
@@ -389,6 +415,7 @@ class SmartShell:
                 ok = False
         if ok:
             self._record_learning(line)
+        self._finished(line, 0 if ok else 1)
         trash.purge(float(self.cfg.get("trash_days", 30)))
         return ok
 
@@ -397,11 +424,12 @@ class SmartShell:
             return False
         return not self._is_sensitive(line)
 
+    def _denylist(self) -> list[str]:
+        patterns = self.cfg.get("learning_denylist_patterns", [])
+        return patterns if isinstance(patterns, list) else []
+
     def _is_sensitive(self, line: str) -> bool:
-        denylist_patterns = self.cfg.get("learning_denylist_patterns", [])
-        if not isinstance(denylist_patterns, list):
-            denylist_patterns = []
-        return is_sensitive_command(line, denylist_patterns)
+        return is_sensitive_command(line, self._denylist())
 
     def _handle_sensitive_guard(self, line: str) -> bool:
         if not self._is_sensitive(line):
@@ -502,13 +530,14 @@ class SmartShell:
 
         shell = os.environ.get("SHELL", "/bin/bash")
         result = subprocess.run([shell, "-lc", line], check=False)
+        self._finished(line, result.returncode)
         if result.returncode == 0:
             self._record_learning(line)
             return True
         if result.returncode != 130:  # Ctrl+C is a choice, not a failure
             stats.record("failed", stats.command_label(line), self.cfg)
         if self.cfg.get("error_explain_enabled", True):
-            print(f"explain: {self._plain_english_error(line, result.returncode)}")
+            self._explain_last()
         return False
 
     def _show_banner(self) -> None:

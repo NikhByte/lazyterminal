@@ -129,11 +129,13 @@ DEFAULT_SENSITIVE_PATTERNS = [
 BUILTINS = {
     "help": "Show smartsh help",
     "how": "Find a command in plain words: how unzip a file",
+    "why": "Explain the last failed command, and what fixed it before",
     "undo": "Bring back what the last rm deleted",
     "smartsh trash": "List what undo can bring back",
     "smartsh here": "Show what smartsh found in this folder",
     "j": "Jump to a folder you use: j api",
     "smartsh dirs": "List the folders you use most",
+    "smartsh fixes": "List what fixed failed commands before",
     "smartsh stats": "What smartsh did for you this week",
     "smartsh explain": "Explain an exit code or an error message",
     "smartsh doctor": "Check the installation",
