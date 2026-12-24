@@ -19,6 +19,7 @@ SWITCHES = {
     "undo_enabled": "keep files deleted with rm, for undo",
     "command_explain_enabled": "show the hint on the right",
     "error_explain_enabled": "explain failed commands",
+    "error_reading_enabled": "read the error text of failed commands, for why (experimental)",
     "folder_suggestions_enabled": "suggest the folder's own commands",
     "folder_jump_enabled": "count folders for j",
     "stats_enabled": "count for smartsh stats",

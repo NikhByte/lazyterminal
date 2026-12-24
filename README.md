@@ -95,6 +95,8 @@ beyond typos.
 - **Folder jump.** `j api` goes to the folder you use most that matches. `smartsh dirs` lists them.
 - **Error messages.** `smartsh explain "ModuleNotFoundError: No module named 'requests'"` says what it means
   and what to try. Pipe works too: `npm start 2>&1 | smartsh explain -`. It knows about 40 common errors.
+- **Reading the real error (experimental, off by default).** The `smartsh` shell can explain what a failed command
+  actually said. See [Reading the real error](#reading-the-real-error).
 - **Install hints.** For about 40 common programs, "not found" comes with the command for your system, like
   `sudo apt install ripgrep` for `rg`.
 - **Tab menu.** In the `smartsh` shell, Tab lists the commands that continue what you typed, with what each one does.
@@ -190,6 +192,25 @@ smartsh dirs reset        forget the folders
 smartsh stats reset       forget the counts
 smartsh fixes reset       forget what fixed what
 ```
+
+### Reading the real error
+
+Without this, smartsh only knows the command and its exit code. Switch it on with
+`smartsh set error_reading_enabled on`:
+
+```text
+smartsh app > python3 -c "import nope"
+ModuleNotFoundError: No module named 'nope'
+explain: Python cannot find the module 'nope'. It is not installed for the Python you are running.
+try:     python3 -m pip install nope   (the package name can differ from the module name)
+```
+
+- It works in the `smartsh` shell only. `why` repeats the explanation.
+- The command's errors go through a second terminal and straight on to yours, so colours, progress bars, editors,
+  pagers and password prompts work as before. The command is never run again.
+- The last 16 KB of the error text are kept in memory until the next command. Nothing is written to disk.
+- Lines with `$(...)`, backticks or `<(...)`, and programs that print their errors as normal output, are explained
+  from the exit code as before.
 
 ### What fix memory keeps
 
@@ -287,6 +308,7 @@ on/off. Run `smartsh reload` inside the shell after editing it.
 | `confirm_guesses` | Ask before running a command that was only a close match |
 | `typo_map` | Your own fixed corrections, like `"gti": "git"` |
 | `command_explain_enabled` | The hint on the right |
+| `error_reading_enabled` | Reading the error text of failed commands in the `smartsh` shell. Experimental, off by default |
 | `error_explain_enabled` | The line after a failed command |
 | `confirm_dangerous` | The second look at risky commands |
 | `fix_memory_enabled` | Remembering what fixed a failed command |

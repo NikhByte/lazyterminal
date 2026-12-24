@@ -144,3 +144,9 @@ def explain_error_text(text: str) -> tuple[str, str] | None:
             value = next((g for g in m.groups() if g), "").strip()
             return meaning.replace("{0}", value), fix.replace("{0}", value)
     return None
+
+
+def explain_error_output(text: str) -> tuple[str, str] | None:
+    """The same for everything a command wrote: its last line usually names the problem."""
+    lines = [line for line in text.splitlines() if line.strip()]
+    return explain_error_text(lines[-1]) or explain_error_text("\n".join(lines)) if lines else None

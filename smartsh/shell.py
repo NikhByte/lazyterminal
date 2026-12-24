@@ -22,10 +22,11 @@ from prompt_toolkit.shortcuts import confirm
 from .autocorrect import is_guess, maybe_autocorrect
 from .checks import find_warnings
 from .config import CONFIG_PATH, ensure_config, load_config
+from .errors import explain_error_output
 from .explain import explain_failure
 from .preview import preview
 from .project import ProjectCache
-from . import dirs, fixes, history, howto, stats, trash
+from . import dirs, fixes, history, howto, runner, stats, trash
 from .defaults import BUILTINS, COMMAND_HINTS, EVERYDAY
 from .flags import MAX_LENGTH, explain_flags
 from .personalization import (
@@ -82,7 +83,8 @@ class SmartShell:
         self.fix_tracker = fixes.FixTracker()
         self.shown_warnings: set[tuple[str, str]] = set()  # folder and kind, once per session
         self.next_line = ""  # put on the next prompt, for editing
-        self.last_failure: tuple[str, int, str] | None = None  # line, exit code, folder; for `why`
+        # for `why`: line, exit code, folder, and the error text when that is switched on (never written to disk)
+        self.last_failure: tuple[str, int, str, str] | None = None
         self.previous_folder: str | None = None  # for `cd -`
         self.cfg = {**ensure_config(), **self.overrides}
         HISTORY_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -370,17 +372,23 @@ class SmartShell:
         else:
             print(history.EMPTY)
 
-    def _finished(self, line: str, code: int) -> None:
+    def _finished(self, line: str, code: int, errors: str = "") -> None:
         """After every command: remember it for `why`, and notice when something fixed an earlier failure."""
-        self.last_failure = (line, code, os.getcwd()) if code else None
+        self.last_failure = (line, code, os.getcwd(), errors) if code else None
         if self.cfg.get("fix_memory_enabled", True):
             self.fix_tracker.ran(line, code, os.getcwd(), self._denylist())
 
     def _explain_last(self) -> None:
         if not self.last_failure:
             return
-        line, code, folder = self.last_failure
-        print(f"explain: {self._plain_english_error(line, code, folder)}")
+        line, code, folder, errors = self.last_failure
+        found = explain_error_output(errors) if 0 < code < 124 else None  # above that, the code itself says it
+        meaning = self._plain_english_error(line, code, folder)
+        if found and "Did you mean" not in meaning:
+            print(f"explain: {found[0]}")
+            print(f"try:     {found[1]}")
+        else:
+            print(f"explain: {meaning}")
         if self.cfg.get("fix_memory_enabled", True):
             for text in fixes.suggestion(line, folder, self._denylist()):
                 print(text)
@@ -549,14 +557,16 @@ class SmartShell:
                 print(f"Heads up: {warning}")
 
         shell = os.environ.get("SHELL", "/bin/bash")
-        result = subprocess.run([shell, "-lc", line], check=False)
-        self._finished(line, result.returncode)
-        if result.returncode == 0:
+        code, errors = runner.run([shell, "-lc", line], keep_errors=self.cfg.get("error_reading_enabled", False))
+        self._finished(line, code, errors)
+        if code == 0:
             self._record_learning(line)
             return True
-        if result.returncode != 130:  # Ctrl+C is a choice, not a failure
+        if code == 130:  # Ctrl+C is a choice, not a failure
+            print()
+        else:
             stats.record("failed", stats.command_label(line), self.cfg)
-        if self.cfg.get("error_explain_enabled", True):
+        if self.cfg.get("error_explain_enabled", True) and code != 130:
             self._explain_last()
         return False
 

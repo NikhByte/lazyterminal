@@ -1,7 +1,7 @@
 """Plain-English explanations for failed commands.
 
-smartsh does not capture a command's error output (that would break progress bars and colours),
-so explanations come from the command name and its exit code, plus a cheap check where that helps.
+These come from the command name and its exit code, plus a cheap check where that helps. The error text
+itself is explained in errors.py, when it is known.
 """
 
 from __future__ import annotations

@@ -21,6 +21,7 @@ def default_config() -> dict:
         "error_explain_enabled": True,
         "confirm_dangerous": True,
         "damage_preview_enabled": True,
+        "error_reading_enabled": False,
         "fix_memory_enabled": True,
         "project_checks_enabled": True,
         "history_search_enabled": True,

@@ -151,8 +151,7 @@ class CheckTests(unittest.TestCase):
             with patch.object(shell_mod, "HISTORY_PATH", self.dir / "history"):
                 shell = shell_mod.SmartShell(overrides={"project_checks_enabled": enabled, "learning_enabled": False})
             out = io.StringIO()
-            with redirect_stdout(out), patch.object(shell_mod.subprocess, "run") as run:
-                run.return_value.returncode = 0
+            with redirect_stdout(out), patch.object(shell_mod.runner, "run", return_value=(0, "")) as run:
                 shell._run_external("python3 app.py")
                 shell._run_external("python3 app.py")
             self.assertEqual(out.getvalue().count("Heads up: .env is missing"), int(enabled))
