@@ -5,6 +5,8 @@ from __future__ import annotations
 import io
 import json
 import os
+import shutil
+import subprocess
 import tempfile
 import time
 import unittest
@@ -15,6 +17,7 @@ from unittest.mock import patch
 from smartsh import dirs, integration, packages, stats, subcommands
 from smartsh.autocorrect import maybe_autocorrect
 from smartsh.cli import main
+from smartsh.defaults import SHELL_WORDS
 from smartsh.errors import ENTRIES, explain_error_text
 from smartsh.explain import explain_failure
 from smartsh.flags import explain_flags
@@ -55,6 +58,20 @@ class SafetyTests(unittest.TestCase):
         ):
             with self.subTest(line=line):
                 self.assertIsNone(risk_reason(line))
+
+
+class ShellWordTests(unittest.TestCase):
+    def test_shell_builtins_are_not_typos(self) -> None:
+        programs = ["expr", "uptime", "gresource", "jexec", "tset", "locale", "getopt", "tempfile", "dir", "git"]
+        for line in ("export A=1", "time ls", "source x", "exec ls", "set -x", "local a", "getopts a b", "dirs"):
+            self.assertEqual(maybe_autocorrect(line, {}, programs, 0.78), (line, None))
+        self.assertEqual(maybe_autocorrect("uptme", {}, programs, 0.78)[0], "uptime")
+
+    @unittest.skipUnless(shutil.which("bash"), "needs bash")
+    def test_every_word_this_bash_knows_is_listed(self) -> None:
+        out = subprocess.run(["bash", "-c", "compgen -b -k"], capture_output=True, text=True, check=False).stdout
+        words = {w for w in out.split() if w.isalpha()}
+        self.assertEqual(words - SHELL_WORDS, set())
 
 
 class SubcommandTests(unittest.TestCase):

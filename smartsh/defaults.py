@@ -88,6 +88,23 @@ COMMON_COMMANDS = [
     "df",
 ]
 
+# Words the shell itself understands (bash, zsh, fish). They are not programs on PATH, and never typos.
+SHELL_WORDS = frozenset(
+    # bash built-ins and keywords; zsh has most of them too
+    "alias bg bind break builtin caller case cd command compgen complete compopt continue coproc declare dirs "
+    "disown do done echo elif else enable esac eval exec exit export false fc fg fi for function getopts hash "
+    "help history if in jobs kill let local logout mapfile popd printf pushd pwd read readarray readonly return "
+    "select set shift shopt source suspend test then time times trap true type typeset ulimit umask unalias "
+    "unset until wait while "
+    # zsh
+    "autoload bindkey chdir disable emulate float foreach functions integer limit noglob print pushln rehash "
+    "repeat sched setopt unfunction unhash unlimit unsetopt vared whence where which zle zmodload zparseopts "
+    "zstyle "
+    # fish
+    "abbr and argparse begin contains count emit end funced funcsave functions math not or random set_color "
+    "status string switch".split()
+)
+
 DANGEROUS_PREFIXES = [
     "rm -rf /",
     "rm -rf /*",

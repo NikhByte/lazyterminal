@@ -6,6 +6,7 @@ import difflib
 from shutil import which
 from typing import Iterable
 
+from .defaults import SHELL_WORDS
 from .packages import known_program
 from .subcommands import fix_subcommand
 
@@ -31,7 +32,7 @@ def _fix_first_word(
         return f"{mapped}{rest}", f"mapped '{head}' -> '{mapped}'"
 
     # a real program that is just not installed is not a typo: `rg` must not become `rev`
-    if _is_executable(head) or known_program(head):
+    if head in SHELL_WORDS or _is_executable(head) or known_program(head):
         return stripped, None
 
     suggestion = suggest_command(head, command_cache, threshold)
