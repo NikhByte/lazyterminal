@@ -16,7 +16,11 @@ import sys
 import tempfile
 import time
 
-ANSI = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07]*\x07|\x1b[=>]|\r")
+ANSI = re.compile(
+    r"\x1b\[[0-9;?<>=]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1bP[^\x1b]*\x1b\\|\x1b[()][A-Z0-9]|\x1b[=>]|\r"
+)
+# fish 4 asks the terminal what it is and waits for the answer, which a real terminal gives
+QUERIES = {b"\x1b[c": b"\x1b[?62;22c", b"\x1b[0c": b"\x1b[?62;22c", b"\x1b[6n": b"\x1b[1;1R"}
 
 # (line to type, strings that must appear in what the shell prints)
 STEPS = [
@@ -53,6 +57,9 @@ def drain(fd: int, quiet: float, limit: float) -> str:
             if not chunk:
                 break
             out += chunk
+            for query, answer in QUERIES.items():
+                if query in chunk:
+                    os.write(fd, answer)
             last = time.time()
         elif time.time() - last > quiet:
             break
