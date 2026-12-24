@@ -164,7 +164,7 @@ class FixInTheShellTests(FixCase):
         self.addCleanup(os.chdir, os.getcwd())
         os.chdir(self.root)
         run, broke = "sh -c 'test -e made'", "rm -f made"
-        shell = self.shell()
+        shell = self.shell(undo_enabled=False)  # rm for real, without the trash of whoever runs the tests
         self.assertIn("nothing to explain", self.type(shell, "why"))
         self.assertNotIn("Last time", self.type(shell, run, "touch made", run))
         text = self.type(shell, broke, run)
