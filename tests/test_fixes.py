@@ -114,6 +114,34 @@ class FixMemoryTests(FixCase):
             t.join()
         self.assertEqual(len(json.loads(self.stored())["folders"]["/app"]), 30)
 
+    def test_what_the_hooks_of_other_shells_send(self) -> None:
+        def send(*fields: str) -> None:
+            fixes.learn("".join(f"{f}\0" for f in fields), DENY)
+
+        send("0", "/app", "npm start", "/app|npm install", "/other|make", "/app|ls", "/app|export API_TOKEN=x")
+        self.assertEqual(self.told(), ["Last time npm start failed here, this may help: npm install"])
+        for word in ("make", '"ls"', "TOKEN"):
+            self.assertNotIn(word, self.stored())
+        send("1", "/app", "npm start", "/app|npm install")
+        self.assertEqual(self.told(), [])
+        before = self.stored()
+        for fields in ((), ("0", "/app", "x"), ("a", "/app", "x", "/app|make")):
+            send(*fields)
+        self.assertEqual(self.stored(), before)
+
+    def test_the_hooks_are_only_there_when_switched_on(self) -> None:
+        for shell in ("bash", "zsh", "fish"):
+            for memory, terminal in ((True, True), (True, False), (False, True)):
+                cfg = {"fix_memory_enabled": memory, "fix_memory_in_terminal_enabled": terminal}
+                out = io.StringIO()
+                with patch("smartsh.integration.ensure_config", return_value=cfg), redirect_stdout(out):
+                    main(["init", shell])
+                self.assertEqual("smartsh fixes learn" in out.getvalue(), memory and terminal, shell)
+                with patch.object(fixes, "ensure_config", return_value=cfg), patch.object(fixes, "learn") as learn:
+                    with patch("sys.stdin", io.StringIO("")):
+                        main(["fixes", "learn"])
+                self.assertEqual(learn.called, memory and terminal)
+
     def test_old_ones_make_room_and_a_damaged_file_is_no_problem(self) -> None:
         self.path.write_text('{"folders": {"/app": 3, "/x": {"make": 1}}}', encoding="utf-8")
         with patch.object(fixes, "MAX_REMEMBERED", 2):

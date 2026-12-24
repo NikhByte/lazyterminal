@@ -115,6 +115,114 @@ if not type -q how
 end
 '''
 
+# Fix memory in your normal terminal, only printed when fix_memory_in_terminal_enabled is on. Each shell keeps
+# the failed commands and what worked since then in variables. smartsh is only started, in the background, when
+# a failed command is run again after something else. The commands go through a pipe, so other users cannot
+# see them in the list of running programs.
+_RAN = r'''# Fix memory: remembers what made a failed command work again.
+__smartsh_ran() {  # exit code, folder it was typed in, command
+  local code="$1" dir="$2" line="$3" n="${#__smartsh_failed[@]}" i=0 k from
+  local -a failed froms ats between
+  failed=() froms=() ats=()
+  while [ "$i" -lt "$n" ]; do
+    if [ "${__smartsh_failed[@]:$i:1}" = "$dir|$line" ]; then
+      between=() k="${__smartsh_from[@]:$i:1}"
+      if [ "$((SECONDS - ${__smartsh_at[@]:$i:1}))" -lt 3600 ]; then
+        between=("${__smartsh_worked[@]:$k}")
+      fi
+      if [ "${#between[@]}" -gt 0 ]; then
+        (printf '%s\0' "$code" "$dir" "$line" "${between[@]}" | command smartsh fixes learn >/dev/null 2>&1 &)
+      fi
+    else
+      failed+=("${__smartsh_failed[@]:$i:1}") froms+=("${__smartsh_from[@]:$i:1}") ats+=("${__smartsh_at[@]:$i:1}")
+    fi
+    i=$((i + 1))
+  done
+  if [ "$code" -ne 0 ] && [ "$code" -ne 130 ]; then
+    failed+=("$dir|$line") froms+=("${#__smartsh_worked[@]}") ats+=("$SECONDS")
+  elif [ "$code" -eq 0 ] && [ "${#failed[@]}" -gt 0 ]; then
+    __smartsh_worked+=("$dir|$line")
+  fi
+  if [ "${#failed[@]}" -eq 0 ] || [ "${#__smartsh_worked[@]}" -gt 200 ] || [ "${#failed[@]}" -gt 20 ]; then
+    failed=() froms=() ats=() __smartsh_worked=()
+  fi
+  __smartsh_failed=("${failed[@]}") __smartsh_from=("${froms[@]}") __smartsh_at=("${ats[@]}")
+}
+__smartsh_failed=() __smartsh_from=() __smartsh_at=() __smartsh_worked=()
+'''
+
+BASH_FIXES = _RAN + r'''__smartsh_after() {
+  local code=$? last line dir="${__smartsh_dir:-$PWD}"
+  last="$(HISTTIMEFORMAT= builtin history 1)"
+  if [ -n "${__smartsh_last+x}" ] && [ "$last" != "$__smartsh_last" ]; then  # not for an empty line
+    line="${last#"${last%%[0-9]*}"}"
+    __smartsh_ran "$code" "$dir" "${line#*[ *] }"
+  fi
+  __smartsh_last=$last __smartsh_dir=$PWD
+  return $code
+}
+case "${PROMPT_COMMAND:-}" in
+  *__smartsh_after*) ;;
+  *) PROMPT_COMMAND="__smartsh_after${PROMPT_COMMAND:+;$PROMPT_COMMAND}" ;;
+esac
+'''
+
+ZSH_FIXES = _RAN + r'''__smartsh_before() { __smartsh_line=$1 __smartsh_dir=$PWD }
+__smartsh_after() {
+  local code=$?
+  emulate -L zsh
+  # a line that starts with a space is meant to be forgotten
+  [[ -n ${__smartsh_line:-} && $__smartsh_line != ' '* ]] && __smartsh_ran $code "$__smartsh_dir" "$__smartsh_line"
+  __smartsh_line=
+  return $code
+}
+autoload -Uz add-zsh-hook && add-zsh-hook preexec __smartsh_before && add-zsh-hook precmd __smartsh_after
+'''
+
+FISH_FIXES = r'''# Fix memory: remembers what made a failed command work again.
+set -g __smartsh_failed
+set -g __smartsh_from
+set -g __smartsh_at
+set -g __smartsh_worked
+function __smartsh_before --on-event fish_preexec
+  set -g __smartsh_dir $PWD
+end
+function __smartsh_after --on-event fish_postexec
+  set -l code $status
+  # nothing to do for most commands, and a line that starts with a space is meant to be forgotten
+  test $code -eq 0 -a (count $__smartsh_failed) -eq 0; and return
+  string match -q -- ' *' "$argv[1]"; and return
+  set -l key "$__smartsh_dir|$argv[1]"
+  set -l now (date +%s)
+  if set -l i (contains -i -- "$key" $__smartsh_failed)
+    set -l first (math $__smartsh_from[$i] + 1)
+    if test $first -le (count $__smartsh_worked) -a (math $now - $__smartsh_at[$i]) -lt 3600
+      printf '%s\0' $code "$__smartsh_dir" "$argv[1]" $__smartsh_worked[$first..-1] | command smartsh fixes learn >/dev/null 2>&1 &
+      disown 2>/dev/null
+    end
+    set -e __smartsh_failed[$i]
+    set -e __smartsh_from[$i]
+    set -e __smartsh_at[$i]
+  end
+  if test $code -ne 0 -a $code -ne 130
+    set -a __smartsh_failed "$key"
+    set -a __smartsh_from (count $__smartsh_worked)
+    set -a __smartsh_at $now
+  else if test $code -eq 0 -a (count $__smartsh_failed) -gt 0
+    set -a __smartsh_worked "$key"
+  end
+  if test (count $__smartsh_failed) -eq 0 -o (count $__smartsh_failed) -gt 20 -o (count $__smartsh_worked) -gt 200
+    set -g __smartsh_failed
+    set -g __smartsh_from
+    set -g __smartsh_at
+    set -g __smartsh_worked
+  end
+end
+'''
+SNIPPETS = {
+    "bash": (BASH_SNIPPET, BASH_FIXES), "zsh": (ZSH_SNIPPET, ZSH_FIXES), "fish": (FISH_SNIPPET, FISH_FIXES),
+}
+
 
 def detect_shell() -> str:
     name = Path(os.environ.get("SHELL", "")).name
@@ -127,14 +235,12 @@ def detect_shell() -> str:
 
 def init_main(args: list[str]) -> int:
     shell = args[0] if args else detect_shell()
-    if shell == "bash":
-        print(BASH_SNIPPET, end="")
-        return 0
-    if shell == "zsh":
-        print(ZSH_SNIPPET, end="")
-        return 0
-    if shell == "fish":
-        print(FISH_SNIPPET, end="")
+    if shell in SNIPPETS:
+        snippet, fix_memory = SNIPPETS[shell]
+        print(snippet, end="")
+        cfg = ensure_config()
+        if cfg.get("fix_memory_enabled", True) and cfg.get("fix_memory_in_terminal_enabled", False):
+            print(fix_memory, end="")
         return 0
     print(
         f"smartsh: unknown shell '{shell}'. Use: smartsh init bash, zsh, or fish",

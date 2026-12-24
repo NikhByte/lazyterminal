@@ -24,6 +24,7 @@ QUERIES = {b"\x1b[c": b"\x1b[?62;22c", b"\x1b[0c": b"\x1b[?62;22c", b"\x1b[6n": 
 
 # (line to type, strings that must appear in what the shell prints)
 STEPS = [
+    ("smartsh set fix_memory_in_terminal_enabled on", ["Turned on"]),
     ("{init}", []),
     ("gti --version", ["autocorrect [mapped 'gti' -> 'git']", "git version"]),
     ("zzzznotacmd", ["not found"]),
@@ -49,6 +50,16 @@ STEPS = [
     ("sleep 1; j api", ["{work}/my-api-server"]),
     ("pwd", ["{work}/my-api-server"]),
     ("j nosuchplace", ["no visited folder matches"]),
+    # fix memory: fails, something else runs, works
+    ("sh -c 'test -e \"it s\"'", []),
+    ("", []),
+    ("ls", []),
+    ("touch 'it s'", []),
+    ("sh -c 'test -e \"it s\"'", []),
+    ("sleep 1; smartsh fixes", ["{work}/my-api-server", "sh -c 'test -e \"it s\"'  <-  touch 'it s'  (worked once)"]),
+    ("rm 'it s'", []),
+    ("sh -c 'test -e \"it s\"'", []),
+    ("why", ["this may help: touch 'it s'"]),
 ]
 # what fish spells differently
 FISH_NEEDLES = {"not found": "Unknown command"}
@@ -131,7 +142,7 @@ def run(name: str, shell_path: str) -> int:
         print("--- transcript ---")
         print(transcript)
         return 1
-    print("ok: typo fixes, not-found fallback, why, how and j all behaved as expected")
+    print("ok: typo fixes, not-found fallback, why, how, j and fix memory all behaved as expected")
     return 0
 
 

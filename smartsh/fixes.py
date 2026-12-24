@@ -11,6 +11,7 @@ import sys
 import time
 from pathlib import Path
 
+from .config import ensure_config
 from .personalization import is_sensitive_command
 from .safety import risk_reason, split_commands, strip_prefixes
 from .storage import DATA_DIR, read_json, update_json
@@ -141,6 +142,21 @@ class FixTracker:
                 self._waiting.pop(next(iter(self._waiting)))
 
 
+def learn(text: str, denylist: list[str], path: Path | None = None) -> None:
+    """From the hooks of bash, zsh and fish: exit code, folder, the command that failed before, and what
+    worked since then as `folder|command`, each ended by \\0."""
+    fields = text.split("\0")[:-1]
+    if len(fields) < 4 or not fields[0].isdigit():
+        return
+    code, folder, line, *worked = fields
+    tracker = FixTracker()
+    tracker.ran(line, 1, folder, denylist, path)
+    for item in worked:
+        if item.startswith(f"{folder}|"):
+            tracker.ran(item[len(folder) + 1 :], 0, folder, denylist, path)
+    tracker.ran(line, int(code), folder, denylist, path)
+
+
 def _best(known: dict) -> tuple[str, dict] | None:
     good = [(fix, e) for fix, e in known.items() if int(e.get("worked", 0)) > int(e.get("missed", 0))]
     return max(good, key=lambda item: (int(item[1]["worked"]), float(item[1].get("last", 0))), default=None)
@@ -162,6 +178,11 @@ def suggestion(line: str, folder: str, denylist: list[str], path: Path | None = 
 
 
 def fixes_main(args: list[str]) -> int:
+    if args == ["learn"]:
+        cfg = ensure_config()
+        if cfg.get("fix_memory_enabled", True) and cfg.get("fix_memory_in_terminal_enabled", False):
+            learn(sys.stdin.read(), cfg.get("learning_denylist_patterns", []))
+        return 0
     if args == ["reset"]:
         update_json(FIXES_PATH, lambda data: data.clear())
         print("Forgot all fixes.")
@@ -179,5 +200,6 @@ def fixes_main(args: list[str]) -> int:
             worked = int(entry["worked"])
             print(f"  {cmd}  <-  {fix}  (worked {'once' if worked == 1 else f'{worked} times'})")
             shown += 1
-    print("Forget them all: smartsh fixes reset" if shown else "No fixes yet. They are noticed in the smartsh shell.")
+    print("Forget them all: smartsh fixes reset" if shown else "No fixes yet. They are noticed in the smartsh shell.\n"
+          "For your normal terminal too: smartsh set fix_memory_in_terminal_enabled on, then open a new one.")
     return 0

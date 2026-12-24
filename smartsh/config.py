@@ -23,6 +23,7 @@ def default_config() -> dict:
         "damage_preview_enabled": True,
         "error_reading_enabled": False,
         "fix_memory_enabled": True,
+        "fix_memory_in_terminal_enabled": False,
         "project_checks_enabled": True,
         "history_search_enabled": True,
         "undo_enabled": True,

@@ -223,8 +223,12 @@ Last time npm start failed here, this fixed it: npm install
 
 - `fixes.json` holds the folder, the command that failed and the commands that ran before it worked again, as
   typed. Commands that match the denylist patterns are never stored.
-- It learns in the `smartsh` shell only, from commands typed in the same folder and the same shell. In your normal
-  terminal, `why` shows what was learned there.
+- It learns from commands typed in the same folder and the same shell. After a failure in the `smartsh` shell it
+  speaks up by itself. In your normal terminal, `why` shows it.
+- By default it learns in the `smartsh` shell only. To learn in bash, zsh and fish too:
+  `smartsh set fix_memory_in_terminal_enabled on`, then open a new terminal. Your shell then keeps failed commands
+  in memory, and starts smartsh in the background only when one of them is run again after something else.
+  Lines that your shell keeps out of its history, such as those starting with a space, are ignored.
 - After one success it says "this may help", after two or more "this fixed it". A fix that stops helping is dropped.
 - Commands that only look at things (`ls`, `cat`, `git status`) and editors do not count as a fix.
 - It never runs the fix for you. `smartsh fixes` lists them.
@@ -312,6 +316,7 @@ on/off. Run `smartsh reload` inside the shell after editing it.
 | `error_explain_enabled` | The line after a failed command |
 | `confirm_dangerous` | The second look at risky commands |
 | `fix_memory_enabled` | Remembering what fixed a failed command |
+| `fix_memory_in_terminal_enabled` | The same in bash, zsh and fish. Off by default, for terminals opened after the change |
 | `project_checks_enabled` | Warnings before a project command that will likely fail |
 | `history_search_enabled` | The search in `smartsh history` |
 | `damage_preview_enabled` | How much a risky `rm` or `git clean` would delete |

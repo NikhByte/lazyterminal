@@ -13,6 +13,7 @@ SWITCHES = {
     "confirm_guesses": "ask before running a guessed correction",
     "confirm_dangerous": "ask before risky commands",
     "fix_memory_enabled": "remember what fixed a failed command",
+    "fix_memory_in_terminal_enabled": "the same in bash, zsh and fish (in terminals you open from now on)",
     "project_checks_enabled": "warn before a project command that will likely fail",
     "history_search_enabled": "searching past commands with smartsh history",
     "damage_preview_enabled": "say how much a risky rm or git clean would delete",
@@ -32,7 +33,7 @@ def set_main(args: list[str]) -> int:
     cfg = config.ensure_config()
     if not args:
         for name, meaning in SWITCHES.items():
-            print(f"  {name:<27} {'on' if cfg.get(name, True) else 'off':<4} {meaning}")
+            print(f"  {name:<30} {'on' if cfg.get(name, True) else 'off':<4} {meaning}")
         print("Change one with, for example: smartsh set confirm_guesses off")
         return 0
     if len(args) != 2 or args[0] not in SWITCHES or args[1].lower() not in VALUES:
