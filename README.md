@@ -59,8 +59,9 @@ beyond typos.
 
 ## What it does
 
-- **Autocorrect.** `gti status` runs as `git status`. Unknown command names get fuzzy-matched
-  against what is installed. You can add your own corrections in the config.
+- **Autocorrect.** `gti status` runs as `git status`. Other unknown command names are matched
+  against what is installed, and smartsh asks before it runs such a guess: `Did you mean: uname -s`.
+  You can add your own corrections in the config; those run without asking.
 - **Folder typos.** `cd botcontrl` finds `BotControl` and goes there. With several close matches
   it lists them instead of guessing.
 - **Folder-aware suggestions.** Inside a project, the menu offers that project's own commands first, each
@@ -180,6 +181,7 @@ The file is `~/.config/smartsh/config.json`. Run `smartsh reload` inside the she
 | Key | Does |
 |---|---|
 | `autocorrect_enabled`, `autocorrect_threshold` | Turn autocorrect on or off, and how close a fuzzy match must be |
+| `confirm_guesses` | Ask before running a command that was only a close match |
 | `typo_map` | Your own fixed corrections, like `"gti": "git"` |
 | `command_explain_enabled` | The hint on the right |
 | `error_explain_enabled` | The line after a failed command |

@@ -18,7 +18,7 @@ from prompt_toolkit.history import FileHistory
 from prompt_toolkit.key_binding import KeyBindings
 from prompt_toolkit.shortcuts import confirm
 
-from .autocorrect import maybe_autocorrect
+from .autocorrect import is_guess, maybe_autocorrect
 from .config import CONFIG_PATH, ensure_config, load_config
 from .explain import explain_failure
 from .project import ProjectCache
@@ -449,7 +449,12 @@ class SmartShell:
                     self.command_cache,
                     float(self.cfg.get("autocorrect_threshold", 0.78)),
                 )
-                if corrected != line:
+                if corrected != line and is_guess(reason) and self.cfg.get("confirm_guesses", True):
+                    if self._ask(f"Did you mean: {corrected}"):
+                        stats.record("fixed", stats.fix_label(line, corrected), self.cfg)
+                        line = corrected
+                    # otherwise run what was typed: it may be an alias or function we cannot see
+                elif corrected != line:
                     print(f"autocorrect [{reason}]: {line} -> {corrected}")
                     stats.record("fixed", stats.fix_label(line, corrected), self.cfg)
                     line = corrected

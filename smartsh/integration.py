@@ -14,7 +14,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from .autocorrect import maybe_autocorrect
+from .autocorrect import is_guess, maybe_autocorrect
 from .config import ensure_config
 from .errors import explain_error_text
 from .explain import explain_failure
@@ -133,12 +133,17 @@ def _is_risky(line: str, denylist: list[str]) -> bool:
 
 
 def _ask_tty(question: str) -> bool:
+    """Ask on the terminal itself, since stdout is captured. No terminal, or Ctrl+C, means no."""
     try:
-        with open("/dev/tty", "r+") as tty:
-            tty.write(question)
-            tty.flush()
-            return tty.readline().strip().lower() in {"y", "yes"}
-    except OSError:
+        # opened twice: Python cannot open a terminal for reading and writing at once ("r+" needs seeking)
+        with open("/dev/tty", "w", encoding="utf-8") as screen, open("/dev/tty", encoding="utf-8") as keyboard:
+            screen.write(question)
+            screen.flush()
+            return keyboard.readline().strip().lower() in {"y", "yes"}
+    except KeyboardInterrupt:
+        print(file=sys.stderr)
+        return False
+    except (OSError, UnicodeDecodeError):
         return False
 
 
@@ -164,9 +169,11 @@ def fix_main(args: list[str]) -> int:
             print(f"smartsh: {head} is not installed. Install it with: {install}", file=sys.stderr)
         return 1
     line = " ".join([fixed_head, *(shlex.quote(a) for a in args[1:])])
-    print(f"autocorrect [{reason}]: {head} -> {fixed_head}", file=sys.stderr)
+    guess = is_guess(reason) and cfg.get("confirm_guesses", True)
+    if not guess:
+        print(f"autocorrect [{reason}]: {head} -> {fixed_head}", file=sys.stderr)
     line, sub_reason = fix_subcommand(line)
-    if sub_reason:
+    if sub_reason and not guess:
         print(f"autocorrect [{sub_reason}]", file=sys.stderr)
 
     first = fixed_head.split()[0]
@@ -174,13 +181,15 @@ def fix_main(args: list[str]) -> int:
         # a shell builtin such as cd: a handler runs in a subshell, so it cannot change your folder
         print(f"Did you mean: {line}", file=sys.stderr)
         return 1
-    if cfg.get("confirm_dangerous", True) and _is_risky(line, cfg.get("learning_denylist_patterns", [])):
+    risky = cfg.get("confirm_dangerous", True) and _is_risky(line, cfg.get("learning_denylist_patterns", []))
+    if risky:
         reason = risk_reason(line)
         if reason:
             print(f"Careful: {reason}.", file=sys.stderr)
-        if not _ask_tty(f"Run `{line}`? [y/N] "):
+    if (guess or risky) and not _ask_tty(f"Did you mean: {line}  [y/N] " if guess else f"Run `{line}`? [y/N] "):
+        if risky:
             stats.record("stopped", stats.command_label(line), cfg)
-            return 1
+        return 1
     stats.record("fixed", stats.fix_label(" ".join(args), line), cfg)
     print(line)
     return 0

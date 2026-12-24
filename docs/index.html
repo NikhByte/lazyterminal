@@ -471,7 +471,7 @@
         <div class="faq span-6 start-7">
           <div class="faq__item"><h3>Does smartsh send my commands anywhere?</h3><p>No. It makes no network calls and has no telemetry. What it learns stays on your machine.</p></div>
           <div class="faq__item"><h3>Which shells and systems does it support?</h3><p>bash, zsh and fish on Linux and macOS. Typo fixing in bash needs bash 4 or newer; the bash macOS ships gets why and j.</p></div>
-          <div class="faq__item"><h3>Will it run commands I did not type?</h3><p>Only a fixed typo. A risky fix asks first, and is refused when there is no terminal to ask in.</p></div>
+          <div class="faq__item"><h3>Will it run commands I did not type?</h3><p>Only a well-known typo, such as gti for git. A guess or a risky fix asks first, and is refused when there is no terminal to ask in.</p></div>
           <div class="faq__item"><h3>How does it explain failed commands?</h3><p>From the command's name and exit code, not its error text. Common cases get a specific line.</p></div>
           <div class="faq__item"><h3>How does it compare with thefuck or fish?</h3><p>thefuck corrects a command after it fails, and fish is a new shell. smartsh fixes typos before they run, in your own shell.</p></div>
         </div>

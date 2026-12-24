@@ -272,6 +272,27 @@ class FixCommandTests(unittest.TestCase):
         self.assertEqual(out.getvalue(), "")
         self.assertIn("force-with-lease", err.getvalue())
 
+    def _fix_connect(self, answer: bool, confirm: bool = True):
+        out = io.StringIO()
+        cfg = {**integration.ensure_config(), "confirm_guesses": confirm, "custom_commands": ["aconnect"]}
+        with patch.object(integration, "_ask_tty", return_value=answer) as ask, patch.object(
+            integration, "ensure_config", return_value=cfg
+        ), patch.object(integration, "discover_path_commands", return_value=set()), patch.object(
+            integration.shutil, "which", return_value="/usr/bin/aconnect"
+        ), redirect_stdout(out), redirect_stderr(io.StringIO()):
+            return integration.fix_main(["--", "connect", "a b"]), out.getvalue().strip(), ask
+
+    def test_a_guess_asks_first(self) -> None:
+        code, out, ask = self._fix_connect(answer=False)
+        self.assertEqual((code, out), (1, ""))
+        self.assertIn("Did you mean: aconnect 'a b'", ask.call_args.args[0])
+        self.assertEqual(self._fix_connect(answer=True)[:2], (0, "aconnect 'a b'"))
+
+    def test_asking_about_guesses_can_be_switched_off(self) -> None:
+        code, out, ask = self._fix_connect(answer=False, confirm=False)
+        self.assertEqual((code, out), (0, "aconnect 'a b'"))
+        ask.assert_not_called()
+
 
 @unittest.skipIf(shell_mod is None, "prompt_toolkit not installed")
 class ShellTests(unittest.TestCase):
@@ -343,6 +364,12 @@ class ShellTests(unittest.TestCase):
         self.assertNotIn("RAN rm", out)
         self.assertIn("RAN git push --force", out)
         self.assertIn("Risky commands not run  1", stats.report(path=stats.STATS_PATH))
+
+    def test_a_guess_asks_and_a_known_typo_does_not(self) -> None:
+        with patch.object(shell_mod.SmartShell, "_build_command_cache", return_value=["aconnect", "git"]):
+            out = self._run_lines("connect\rnconnect\rygti status\rexit\r")
+        ran = [line for line in out.splitlines() if line.startswith("RAN")]
+        self.assertEqual(ran, ["RAN connect", "RAN aconnect", "RAN git status"])
 
     def test_sensitive_command_needs_a_repeat_and_a_yes(self) -> None:
         out = self._run_lines("echo password\recho password\ryexit\r")

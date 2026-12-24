@@ -41,6 +41,11 @@ def _fix_first_word(
     return stripped, None
 
 
+def is_guess(reason: str | None) -> bool:
+    """True when the command name was only matched by similarity, so it may be a different program."""
+    return bool(reason) and reason.startswith("fuzzy ")
+
+
 def maybe_autocorrect(
     line: str, typo_map: dict, command_cache: Iterable[str], threshold: float
 ) -> tuple[str, str | None]:

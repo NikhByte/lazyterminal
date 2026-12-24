@@ -16,6 +16,7 @@ def default_config() -> dict:
     return {
         "autocorrect_enabled": True,
         "autocorrect_threshold": 0.78,
+        "confirm_guesses": True,
         "command_explain_enabled": True,
         "error_explain_enabled": True,
         "confirm_dangerous": True,

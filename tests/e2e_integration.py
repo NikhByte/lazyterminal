@@ -27,6 +27,12 @@ STEPS = [
     ("{init}", []),
     ("gti --version", ["autocorrect [mapped 'gti' -> 'git']", "git version"]),
     ("zzzznotacmd", ["not found"]),
+    ("unamee -s", ["Did you mean: uname -s"]),
+    ("n", ["not found"]),
+    ("unamee -s", ["Did you mean: uname -s"]),
+    ("y", [os.uname().sysname]),
+    ("gti push --force --dry-run", ["Careful: a forced push", "Run `git push --force --dry-run`?"]),
+    ("n", ["not found"]),
     ("grep zzzzqqqq /etc/hosts", []),
     ("why", ["No matches found"]),
     ("curl --version >/dev/null; (exit 127)", []),
@@ -97,7 +103,7 @@ def run(name: str, shell_path: str) -> int:
     transcript = drain(fd, quiet=1.0, limit=10)
     failures = []
     for template, expected in STEPS:
-        if old_bash and template.startswith(("gti", "zzzz")):
+        if old_bash and (template in {"n", "y"} or template.startswith(("gti", "zzzz", "unamee"))):
             expected = []
         line = FISH_LINES.get(template, template) if name == "fish" else template
         line = line.replace("{init}", init).replace("{work}", work)
