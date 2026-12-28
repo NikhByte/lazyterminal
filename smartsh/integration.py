@@ -115,7 +115,7 @@ if not type -q how
 end
 '''
 
-# Fix memory in your normal terminal, only printed when fix_memory_in_terminal_enabled is on. Each shell keeps
+# Help after an error in your normal terminal, unless terminal_help_enabled is off. Each shell keeps
 # the failed commands and what worked since then in variables. smartsh is only started, in the background, when
 # a failed command is run again after something else. The commands go through a pipe, so other users cannot
 # see them in the list of running programs.
@@ -151,16 +151,52 @@ __smartsh_ran() {  # exit code, folder it was typed in, command
 __smartsh_failed=() __smartsh_from=() __smartsh_at=() __smartsh_worked=()
 '''
 
-BASH_FIXES = _RAN + r'''__smartsh_after() {
-  local code=$? last line dir="${__smartsh_dir:-$PWD}"
-  last="$(HISTTIMEFORMAT= builtin history 1)"
-  if [ -n "${__smartsh_last+x}" ] && [ "$last" != "$__smartsh_last" ]; then  # not for an empty line
-    line="${last#"${last%%[0-9]*}"}"
-    __smartsh_ran "$code" "$dir" "${line#*[ *] }"
+# What `smartsh after` prints is kept in __smartsh_fix until the next command. The right arrow is only taken while
+# a fix waits and the line is empty; the rest of the time it is bound to whatever it was before.
+BASH_FIXES = _RAN + r'''__smartsh_take() {  # the right arrow, while a fix waits
+  if [ -z "$READLINE_LINE" ]; then
+    READLINE_LINE=$__smartsh_fix READLINE_POINT=${#__smartsh_fix}
+  elif [ "$READLINE_POINT" -lt "${#READLINE_LINE}" ]; then
+    READLINE_POINT=$((READLINE_POINT + 1))
   fi
-  __smartsh_last=$last __smartsh_dir=$PWD
+}
+__smartsh_key() {  # on: the right arrow takes the fix; off: it is as before
+  local key
+  [ "${__smartsh_keys:-off}" = "$1" ] && return
+  __smartsh_keys=$1
+  for key in '\e[C' '\eOC'; do
+    if [ "$1" = on ]; then bind -x "\"$key\": __smartsh_take"; else bind -r "$key"; bind "\"$key\": forward-char"; fi 2>/dev/null
+  done
+  if [ "$1" = off ] && [ -n "$__smartsh_bound" ]; then bind "$__smartsh_bound" 2>/dev/null; fi
+}
+__smartsh_after() {
+  local code=$? last line dir="${__smartsh_dir:-$PWD}" ran="${__smartsh_enter:-}" new=
+  last="$(HISTTIMEFORMAT= builtin history 1)"
+  __smartsh_enter= __smartsh_fix=
+  if [ -n "${__smartsh_last+x}" ] && [ "$last" != "$__smartsh_last" ]; then new=1; fi
+  line="${last#"${last%%[0-9]*}"}" line="${line#*[ *] }"
+  [ -n "$new" ] && __smartsh_ran "$code" "$dir" "$line"
+  # the same command again is not always added to the history; then it is the same line only if it failed the same way
+  if [ -n "$new" ] || { [ -n "$ran" ] && [ -n "${__smartsh_last+x}" ] && [ "$code" = "${__smartsh_code:-}" ]; }; then
+    case $code in
+      0|129|13[0-68]|14[0-9]) ;;  # it worked, or a signal such as Ctrl+C or Ctrl+Z
+      *) __smartsh_help "$code" "$dir" "$line" ;;
+    esac
+  fi
+  if [ "${BASH_VERSINFO[0]:-0}" -ge 4 ]; then
+    if [ -n "$__smartsh_fix" ]; then __smartsh_key on; else __smartsh_key off; fi
+  fi
+  __smartsh_last=$last __smartsh_dir=$PWD __smartsh_code=$code
   return $code
 }
+__smartsh_help() {
+  local key=
+  [ "${BASH_VERSINFO[0]:-0}" -ge 4 ] && key='→ takes it'
+  __smartsh_fix="$(printf '%s\0%s' "$2" "$3" | command smartsh after "$1" "$key")"
+}
+__smartsh_bound="$(bind -p 2>/dev/null | command grep -m1 '^"\\e\[C":')"
+__smartsh_none=
+PS0="${PS0:-}"'${__smartsh_none:$((__smartsh_enter=1, 0))}'
 case "${PROMPT_COMMAND:-}" in
   *__smartsh_after*) ;;
   *) PROMPT_COMMAND="__smartsh_after${PROMPT_COMMAND:+;$PROMPT_COMMAND}" ;;
@@ -171,12 +207,51 @@ ZSH_FIXES = _RAN + r'''__smartsh_before() { __smartsh_line=$1 __smartsh_dir=$PWD
 __smartsh_after() {
   local code=$?
   emulate -L zsh
+  __smartsh_fix=
   # a line that starts with a space is meant to be forgotten
-  [[ -n ${__smartsh_line:-} && $__smartsh_line != ' '* ]] && __smartsh_ran $code "$__smartsh_dir" "$__smartsh_line"
+  if [[ -n ${__smartsh_line:-} && $__smartsh_line != ' '* ]]; then
+    __smartsh_ran $code "$__smartsh_dir" "$__smartsh_line"
+    if (( code != 0 && (code < 129 || code == 137 || code == 139) )); then
+      __smartsh_fix="$(printf '%s\0%s' "$__smartsh_dir" "$__smartsh_line" | command smartsh after $code '→ takes it')"
+    fi
+  fi
   __smartsh_line=
   return $code
 }
-autoload -Uz add-zsh-hook && add-zsh-hook preexec __smartsh_before && add-zsh-hook precmd __smartsh_after
+__smartsh_show() {  # the fix in grey on the empty line
+  [[ -n ${__smartsh_fix:-} && -z $BUFFER && ${CONTEXT:-start} == start ]] || return 0
+  POSTDISPLAY=$__smartsh_fix
+  __smartsh_grey="0 ${#__smartsh_fix} fg=$(( ${terminfo[colors]:-8} >= 256 ? 245 : 8 ))"
+  region_highlight+=("$__smartsh_grey")
+}
+__smartsh_typed() {
+  [[ -n ${__smartsh_grey:-} && -n $BUFFER ]] || return 0
+  [[ $POSTDISPLAY == "$__smartsh_fix" ]] && POSTDISPLAY=
+  region_highlight=("${(@)region_highlight:#$__smartsh_grey}")
+  __smartsh_grey=
+}
+__smartsh_take() {
+  if [[ -n ${__smartsh_fix:-} && -z $BUFFER ]]; then
+    BUFFER=$__smartsh_fix CURSOR=${#__smartsh_fix}
+    __smartsh_typed
+  else
+    zle ${__smartsh_right:-forward-char}
+  fi
+}
+__smartsh_bind() {  # at the first prompt, when the other plugins have set their keys
+  add-zsh-hook -d precmd __smartsh_bind
+  local key
+  for key in '^[[C' '^[OC'; do
+    __smartsh_right=${"$(bindkey $key)"##* }
+    [[ $__smartsh_right == (undefined-key|__smartsh_take) ]] && __smartsh_right=forward-char
+    bindkey $key __smartsh_take
+  done
+}
+if [[ -o zle ]]; then
+  zle -N __smartsh_take
+  autoload -Uz add-zle-hook-widget && add-zle-hook-widget line-init __smartsh_show && add-zle-hook-widget line-pre-redraw __smartsh_typed
+fi
+autoload -Uz add-zsh-hook && add-zsh-hook preexec __smartsh_before && add-zsh-hook precmd __smartsh_after && add-zsh-hook precmd __smartsh_bind
 '''
 
 FISH_FIXES = r'''# Fix memory: remembers what made a failed command work again.
@@ -189,6 +264,7 @@ function __smartsh_before --on-event fish_preexec
 end
 function __smartsh_after --on-event fish_postexec
   set -l code $status
+  __smartsh_key off
   # nothing to do for most commands, and a line that starts with a space is meant to be forgotten
   test $code -eq 0 -a (count $__smartsh_failed) -eq 0; and return
   string match -q -- ' *' "$argv[1]"; and return
@@ -217,7 +293,33 @@ function __smartsh_after --on-event fish_postexec
     set -g __smartsh_at
     set -g __smartsh_worked
   end
+  if test $code -ne 0; and test $code -lt 129 -o $code -eq 137 -o $code -eq 139
+    set -g __smartsh_fix (printf '%s\0%s' "$__smartsh_dir" "$argv[1]" | command smartsh after $code '→ takes it')
+    test -n "$__smartsh_fix"; and __smartsh_key on
+  end
 end
+function __smartsh_take  # the right arrow, while a fix waits
+  if test -z (commandline | string collect)
+    commandline -r -- $__smartsh_fix
+  else
+    commandline -f forward-char
+  end
+end
+function __smartsh_key  # on: the right arrow takes the fix; off: it is as before
+  test "$__smartsh_keys" = $argv[1]; and return
+  set -g __smartsh_keys $argv[1]
+  for mode in default insert
+    if test $argv[1] = on
+      set -g __smartsh_bound_$mode (bind --user -M $mode \e\[C 2>/dev/null | string collect)
+      bind -M $mode \e\[C __smartsh_take 2>/dev/null
+    else
+      bind -e -M $mode \e\[C 2>/dev/null
+      set -l before __smartsh_bound_$mode
+      test -n "$$before"; and eval $$before
+    end
+  end
+end
+set -g __smartsh_keys off
 '''
 SNIPPETS = {
     "bash": (BASH_SNIPPET, BASH_FIXES), "zsh": (ZSH_SNIPPET, ZSH_FIXES), "fish": (FISH_SNIPPET, FISH_FIXES),
@@ -239,7 +341,7 @@ def init_main(args: list[str]) -> int:
         snippet, fix_memory = SNIPPETS[shell]
         print(snippet, end="")
         cfg = ensure_config()
-        if cfg.get("fix_memory_enabled", True) and cfg.get("fix_memory_in_terminal_enabled", False):
+        if cfg.get("terminal_help_enabled", True):
             print(fix_memory, end="")
         return 0
     print(

@@ -186,7 +186,7 @@ def suggestion(line: str, folder: str, denylist: list[str], path: Path | None = 
 def fixes_main(args: list[str]) -> int:
     if args == ["learn"]:
         cfg = ensure_config()
-        if cfg.get("fix_memory_enabled", True) and cfg.get("fix_memory_in_terminal_enabled", False):
+        if cfg.get("fix_memory_enabled", True) and cfg.get("terminal_help_enabled", True):
             learn(sys.stdin.read(), cfg.get("learning_denylist_patterns", []))
         return 0
     if args == ["reset"]:
@@ -206,6 +206,5 @@ def fixes_main(args: list[str]) -> int:
             worked = int(entry["worked"])
             print(f"  {cmd}  <-  {fix}  (worked {'once' if worked == 1 else f'{worked} times'})")
             shown += 1
-    print("Forget them all: smartsh fixes reset" if shown else "No fixes yet. They are noticed in the smartsh shell.\n"
-          "For your normal terminal too: smartsh set fix_memory_in_terminal_enabled on, then open a new one.")
+    print("Forget them all: smartsh fixes reset" if shown else "No fixes yet. When a command fails, something else runs and it then works, that is noticed.")
     return 0

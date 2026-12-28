@@ -13,7 +13,7 @@ SWITCHES = {
     "confirm_guesses": "ask before running a guessed correction",
     "confirm_dangerous": "ask before risky commands",
     "fix_memory_enabled": "remember what fixed a failed command",
-    "fix_memory_in_terminal_enabled": "the same in bash, zsh and fish (in terminals you open from now on)",
+    "terminal_help_enabled": "help after an error in bash, zsh and fish",
     "project_checks_enabled": "warn before a project command that will likely fail",
     "history_search_enabled": "searching past commands with smartsh history",
     "notice_enabled": "tell when a long command has finished",

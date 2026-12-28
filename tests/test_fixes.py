@@ -132,11 +132,11 @@ class FixMemoryTests(FixCase):
     def test_the_hooks_are_only_there_when_switched_on(self) -> None:
         for shell in ("bash", "zsh", "fish"):
             for memory, terminal in ((True, True), (True, False), (False, True)):
-                cfg = {"fix_memory_enabled": memory, "fix_memory_in_terminal_enabled": terminal}
+                cfg = {"fix_memory_enabled": memory, "terminal_help_enabled": terminal}
                 out = io.StringIO()
                 with patch("smartsh.integration.ensure_config", return_value=cfg), redirect_stdout(out):
                     main(["init", shell])
-                self.assertEqual("smartsh fixes learn" in out.getvalue(), memory and terminal, shell)
+                self.assertEqual("smartsh after" in out.getvalue(), terminal, shell)
                 with patch.object(fixes, "ensure_config", return_value=cfg), patch.object(fixes, "learn") as learn:
                     with patch("sys.stdin", io.StringIO("")):
                         main(["fixes", "learn"])

@@ -24,7 +24,6 @@ QUERIES = {b"\x1b[c": b"\x1b[?62;22c", b"\x1b[0c": b"\x1b[?62;22c", b"\x1b[6n": 
 
 # (line to type, strings that must appear in what the shell prints)
 STEPS = [
-    ("smartsh set fix_memory_in_terminal_enabled on", ["Turned on"]),
     ("{init}", []),
     ("gti --version", ["autocorrect [mapped 'gti' -> 'git']", "git version"]),
     ("zzzznotacmd", ["not found"]),
@@ -60,10 +59,26 @@ STEPS = [
     ("rm 'it s'", []),
     ("sh -c 'test -e \"it s\"'", []),
     ("why", ["this may help: touch 'it s'"]),
+    # the right arrow takes the fix, and is an ordinary key again afterwards
+    ("sh -c 'test -e \"it s\"'", ["This may help: touch 'it s'"]),
+    ("\x1b[C", []),
+    ("sh -c 'test -e \"it s\"' && echo fixed-$((40+2))", ["fixed-42"]),
+    ("echo $((41+1\x1b[D\x1b[C))", ["42"]),
+    ("git stauts", ["Did you mean: git status"]),
+    ("\x1b[C --porcelain >/dev/null || echo took-$((40+2))", ["took-42"]),
+    ("git stauts", ["Did you mean: git status"]),
+    ("echo typed-$((40+2))", ["typed-42"]),
+    ("sh -c 'exit 137'", ["ran out of memory"]),
 ]
 # what fish spells differently
 FISH_NEEDLES = {"not found": "Unknown command"}
-FISH_LINES = {"curl --version >/dev/null; (exit 127)": "sh -c 'exit 127'"}
+FISH_LINES = {
+    "sh -c 'test -e \"it s\"' && echo fixed-$((40+2))": "sh -c 'test -e \"it s\"' && echo fixed-(math 40+2)",
+    "echo $((41+1\x1b[D\x1b[C))": "echo (math 41+1\x1b[D\x1b[C)",
+    "\x1b[C --porcelain >/dev/null || echo took-$((40+2))": "\x1b[C --porcelain >/dev/null || echo took-(math 40+2)",
+    "echo typed-$((40+2))": "echo typed-(math 40+2)",
+    "curl --version >/dev/null; (exit 127)": "sh -c 'exit 127'",
+}
 
 
 def drain(fd: int, quiet: float, limit: float) -> str:
@@ -110,6 +125,7 @@ def run(name: str, shell_path: str) -> int:
         }[name]
         os.execv(shell_path, args)
 
+    OLD_BASH_KEYS = ("\x1b[C", "sh -c 'test -e \"it s\"' && echo", "git stauts", "echo typed")
     # bash older than 4 (macOS ships 3.2) has no command-not-found hook: only `why` is expected to work
     old_bash = name == "bash" and bool(re.search(r"version [123]\.", version[0] if version else ""))
     if old_bash:
@@ -118,6 +134,8 @@ def run(name: str, shell_path: str) -> int:
     transcript = drain(fd, quiet=1.0, limit=10)
     failures = []
     for template, expected in STEPS:
+        if old_bash and template.startswith(OLD_BASH_KEYS):
+            continue  # no key there
         if old_bash and (template in {"n", "y"} or template.startswith(("gti", "zzzz", "unamee"))):
             expected = []
         line = FISH_LINES.get(template, template) if name == "fish" else template

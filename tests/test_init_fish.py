@@ -18,7 +18,7 @@ class FishInitTests(unittest.TestCase):
             rc = init_main(["fish"])
         self.assertEqual(rc, 0)
         out = buf.getvalue()
-        self.assertEqual(out, FISH_SNIPPET)
+        self.assertTrue(out.startswith(FISH_SNIPPET))
         self.assertIn("function fish_command_not_found", out)
         self.assertIn("command smartsh fix -- $argv", out)
         self.assertIn("function why", out)

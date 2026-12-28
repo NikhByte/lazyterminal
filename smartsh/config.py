@@ -12,7 +12,7 @@ CONFIG_DIR = Path.home() / ".config" / "smartsh"
 CONFIG_PATH = CONFIG_DIR / "config.json"
 
 
-_GONE = {"home_enabled", "home_motion_enabled"}  # settings of a screen that no longer exists
+_GONE = {"home_enabled", "home_motion_enabled", "fix_memory_in_terminal_enabled"}  # settings that no longer exist
 
 
 def default_config() -> dict:
@@ -26,7 +26,7 @@ def default_config() -> dict:
         "damage_preview_enabled": True,
         "error_reading_enabled": False,
         "fix_memory_enabled": True,
-        "fix_memory_in_terminal_enabled": False,
+        "terminal_help_enabled": True,
         "project_checks_enabled": True,
         "history_search_enabled": True,
         "notice_enabled": True,

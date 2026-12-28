@@ -78,8 +78,9 @@ beyond typos.
   because `node_modules` is missing. See [What is checked before running](#what-is-checked-before-running).
 - **Search under the prompt.** `Ctrl+K` in the `smartsh` shell opens a short list of your commands, saved commands and
   recipes, right where you type. See [The search](#the-search).
-- **The fix waits for you.** After an error in the `smartsh` shell, the command that fixed it before is on the next
-  prompt in grey. The right arrow takes it. Typing anything else ignores it.
+- **The fix waits for you.** When a command fails and something fixed it here before, smartsh says so, and the right
+  arrow brings it back. In bash, zsh and fish, with everything you have set up there. See
+  [What fix memory keeps](#what-fix-memory-keeps).
 - **Saved commands.** `save deploy ssh {server} ./deploy.sh` gives a command a short name. `@deploy web1` runs it, and
   `@deploy` asks for the server. `save deploy` alone keeps the last command that worked. In your normal terminal,
   `smartsh saved deploy web1` prints it.
@@ -241,12 +242,14 @@ ModuleNotFoundError: No module named 'nope'
 
 - `fixes.json` holds the folder, the command that failed and the commands that ran before it worked again, as
   typed. Commands that match the denylist patterns are never stored.
-- It learns from commands typed in the same folder and the same shell. After a failure in the `smartsh` shell it
-  speaks up by itself. In your normal terminal, `why` shows it.
-- By default it learns in the `smartsh` shell only. To learn in bash, zsh and fish too:
-  `smartsh set fix_memory_in_terminal_enabled on`, then open a new terminal. Your shell then keeps failed commands
-  in memory, and starts smartsh in the background only when one of them is run again after something else.
-  Lines that your shell keeps out of its history, such as those starting with a space, are ignored.
+- It learns from commands typed in the same folder and the same shell, in bash, zsh, fish and the `smartsh` shell.
+- After an error in bash, zsh or fish it speaks only when it knows something the command did not say: a fix that worked
+  here before, a mistyped subcommand, or a hidden meaning (exit code 137 often means out of memory). `why` explains the rest.
+- The right arrow takes the fix while the line is empty. In zsh the fix also waits there in grey. Typing anything else
+  ignores it, and the key is an ordinary one again. The bash 3.2 that comes with macOS shows the message, without the key.
+- A command that works starts no program. After an error smartsh runs once, for less than a tenth of a second. Your
+  shell keeps failed commands in memory. Lines that it keeps out of its history, such as those starting with a space, are ignored.
+- Turn the help after errors off with `smartsh set terminal_help_enabled off`, then open a new terminal.
 - After one success it says "this may help", after two or more how often it fixed it. A fix that stops helping is dropped.
 - Commands that only look at things (`ls`, `cat`, `git status`) and editors do not count as a fix.
 - It never runs the fix for you. `smartsh fixes` lists them.
@@ -392,7 +395,7 @@ on/off. Run `smartsh reload` inside the shell after editing it.
 | `error_explain_enabled` | The line after a failed command |
 | `confirm_dangerous` | The second look at risky commands |
 | `fix_memory_enabled` | Remembering what fixed a failed command |
-| `fix_memory_in_terminal_enabled` | The same in bash, zsh and fish. Off by default, for terminals opened after the change |
+| `terminal_help_enabled` | Help after an error in bash, zsh and fish |
 | `project_checks_enabled` | Warnings before a project command that will likely fail |
 | `notice_enabled` | Telling when a long command has finished |
 | `notice_seconds` | How long is long (20) |

@@ -58,6 +58,10 @@ def main(argv: list[str] | None = None) -> int:
         from .integration import fix_main
 
         return fix_main(args[1:])
+    if args[0] == "after":
+        from .after import after_main
+
+        return after_main(args[1:])
     if args[0] == "explain":
         from .integration import explain_main
 

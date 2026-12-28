@@ -36,6 +36,7 @@ All tests should pass before and after your change. CI runs them on Python 3.10 
 | `smartsh/year.py` | `smartsh year`, the card and the picture |
 | `smartsh/history.py` | `smartsh history`, the search in past commands |
 | `smartsh/runner.py` | Runs a command for the shell, and reads its error text when that is switched on |
+| `smartsh/after.py` | What bash, zsh and fish show after an error |
 | `smartsh/fixes.py` | Fix memory: what made a failed command work again |
 | `smartsh/preview.py` | What a risky `rm` or `git clean` would delete |
 | `smartsh/project.py` | Commands suggested for the current folder |
