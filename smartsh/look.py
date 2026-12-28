@@ -18,6 +18,7 @@ _WARM = {
 # warm glass: light falls in from the left, the upper edge catches it, and on the right it melts into the background
 _GLASS_LIT = {"top": (104, 80, 54), "middle": (74, 57, 41), "bottom": (58, 46, 35)}
 _GLASS_END = (31, 27, 24)  # the background
+BASE = "#1f1b18"
 GLASS_INK, GLASS_DIM = "#f3e9dd", "#c2b4a5"  # a little lighter than on the plain background
 _ANSI = {"accent": "36", "dim": "90", "bad": "31", "good": "32", "bold": "1"}
 _KNOWN_VARIABLES = ("VTE_VERSION", "KITTY_WINDOW_ID", "GHOSTTY_RESOURCES_DIR", "KONSOLE_VERSION", "ALACRITTY_WINDOW_ID", "WEZTERM_PANE")
@@ -60,7 +61,7 @@ def style(theme: str):
         c = _WARM
         return Style.from_dict({
             "accent": c["accent"], "dim": c["dim"], "bad": c["bad"], "good": c["good"], "glass-dim": GLASS_DIM, "pick": f"bg:{c['pick']}",
-            "auto-suggestion": c["dim"],
+            "auto-suggestion": GLASS_DIM,
             "completion-menu": f"bg:{c['pick']} {c['ink']}",
             "completion-menu.completion": f"bg:{c['pick']} {c['ink']}",
             "completion-menu.completion.current": f"bg:{c['accent']} {c['base']} noreverse",
@@ -94,6 +95,63 @@ def undress(theme: str) -> None:
     if theme == WARM and sys.stdout.isatty():
         sys.stdout.write("\x1b]104;8\x07\x1b]110\x07\x1b]111\x07\x1b]112\x07")
         sys.stdout.flush()
+
+
+def shorten(text: str, width: int) -> str:
+    """Cut in the middle, so that both ends of a long branch name can be read."""
+    if len(text) <= width:
+        return text
+    return f"{text[: width // 2]}…{text[-(width - width // 2 - 1):]}"
+
+
+def card(rows: list[list[tuple[str, str]]], theme: str, right: str = "") -> list[str]:
+    """Lines of (role, text) on reddish glass that fades out, for print(). `right` is shown at the end of the first."""
+    import shutil
+    import textwrap
+
+    from prompt_toolkit.utils import get_cwidth
+
+    width = min(110, shutil.get_terminal_size().columns - 1)
+    if theme != WARM or not sys.stdout.isatty() or width < 30:
+        plain = ["".join(paint(text, role, theme) if role else text for role, text in row) for row in rows]
+        return [plain[0] + (paint(f"  {right}", "dim", theme) if right else ""), *plain[1:]] if plain else []
+
+    def behind(place: int) -> tuple[int, int, int]:
+        glow = (1 - min(1.0, place / (width * 0.8))) ** 1.25
+        return tuple(round(end + (lit - end) * glow) for lit, end in zip((78, 45, 38), _GLASS_END))  # type: ignore[return-value]
+
+    colours = {"": GLASS_INK, "bold": GLASS_INK, "dim": GLASS_DIM, "bad": _WARM["bad"], "accent": _WARM["accent"], "good": _WARM["good"]}
+    out = []
+    for n, row in enumerate(rows):
+        room = width - 2 - (len(right) + 2 if right and n == 0 else 0)
+        whole = "".join(text for _, text in row)
+        roles = [role for role, text in row for _ in text]
+        indent = "  "
+        lines = textwrap.wrap(whole, room, subsequent_indent=indent, drop_whitespace=True, break_long_words=True) if get_cwidth(whole) > room else [whole]
+        at = 0
+        for m, text in enumerate(lines):
+            if m:
+                at = max(0, whole.find(text.strip()[:12], at))
+            cells = []
+            for k, ch in enumerate(text):
+                spot = at + k - (len(indent) if m else 0)
+                cells.append((roles[min(max(0, spot), len(roles) - 1)] if roles else "", ch))
+            cells = [("", " "), *cells]
+            used = sum(get_cwidth(ch) for _, ch in cells)
+            tail = right if n == 0 and m == 0 else ""
+            cells += [("", " ")] * max(0, width - used - len(tail) - bool(tail)) + [("dim", ch) for ch in tail] + [("", " ")] * bool(tail)
+            line, last, place = "", None, 0
+            for role, ch in cells:
+                r, g, b = (int(colours[role][i : i + 2], 16) for i in (1, 3, 5))
+                now = ("1" if role == "bold" else "22", r, g, b, *behind(place))
+                if now != last:
+                    line += "\x1b[{};38;2;{};{};{};48;2;{};{};{}m".format(*now)
+                    last = now
+                line += ch
+                place += get_cwidth(ch)
+            out.append(line + "\x1b[0m")
+            at += len(text.strip())
+    return out
 
 
 def arrow() -> str:

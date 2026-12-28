@@ -19,6 +19,7 @@ SWITCHES = {
     "notice_enabled": "tell when a long command has finished",
     "secret_check_enabled": "look for passwords and keys before a git commit",
     "saved_commands_enabled": "saved commands: save NAME COMMAND, then @NAME",
+    "glass_prompt_enabled": "the prompt on glass, with git branch, language version and time",
     "header_enabled": "the line at the top with time, processor, memory, network, battery and disk",
     "search_enabled": "the search: Ctrl+K in the smartsh shell, or smartsh search",
     "search_details_enabled": "explain the selected command beside the search (Tab changes it)",

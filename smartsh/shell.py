@@ -30,6 +30,7 @@ from .explain import explain_failure
 from .preview import preview
 from .project import ProjectCache
 from . import dirs, fixes, header, history, howto, leaks, look, moves, notice, runner, saved, search, stats, trash
+from . import prompt as glass_prompt
 from .defaults import BUILTINS, COMMAND_HINTS, EVERYDAY
 from .flags import MAX_LENGTH, explain_flags
 from .personalization import (
@@ -102,6 +103,9 @@ class SmartShell:
         self.waiting = ""  # a fix, shown as grey text on the next prompt
         self.theme = look.TERMINAL
         self.header = header.Header()
+        self.facts = glass_prompt.Facts()
+        self.breathe = False  # an empty line before the next prompt
+        self.took = 0.0  # seconds, the last command
         self.last_success = ""  # for `save NAME`
         self.clear_with: str | None = None  # Ctrl+L was pressed, with this on the line
         self.search_query: str | None = None  # Ctrl+K was pressed, with this on the line
@@ -127,6 +131,7 @@ class SmartShell:
             complete_while_typing=Condition(lambda: self.cfg.get("menu_while_typing_enabled", False)),
             reserve_space_for_menu=8,
             key_bindings=self._key_bindings(),
+            input_processors=[glass_prompt.Glass(lambda: glass_prompt.width_of(self._prompt()), self._on_glass)],
         )
         self.session.default_buffer.on_text_changed += self._make_room
         self.session.default_buffer.on_suggestion_set += self._make_room
@@ -269,7 +274,15 @@ class SmartShell:
         return look.short_folder(os.getcwd(), shutil.get_terminal_size().columns)
 
     def _prompt(self) -> list[tuple[str, str]]:
-        return [("class:accent", self._folder()), ("", f" {look.arrow()} ")]
+        failed = self.last_failure is not None
+        if not self._on_glass():
+            return [("class:accent", self._folder()), ("class:bad" if failed else "", f" {look.arrow()} ")]
+        shapes = glass_prompt.has_shapes()
+        pieces = self.facts.pieces(os.getcwd(), shutil.get_terminal_size().columns, shapes)
+        return glass_prompt.draw(pieces, failed, shapes)
+
+    def _on_glass(self) -> bool:
+        return self.theme == look.WARM and self.cfg.get("glass_prompt_enabled", True)
 
     def _right_prompt(self) -> list[tuple[str, str]]:
         if not self.cfg.get("command_explain_enabled", True):
@@ -301,7 +314,7 @@ class SmartShell:
         if usual >= 5:
             return f"usually takes {notice.human_time(usual)}"
         # prompt_toolkit hides a hint that would touch the typed text, so fit it into what is left
-        room = shutil.get_terminal_size().columns - len(f"{self._folder()} > ") - len(line) - 3
+        room = shutil.get_terminal_size().columns - glass_prompt.width_of(self._prompt()) - len(line) - 3
         flags = explain_flags(stripped, min(room, MAX_LENGTH))
         if flags:
             return flags
@@ -460,7 +473,7 @@ class SmartShell:
         past = history.load(os.getcwd(), self._denylist(), self.learning_store.data_path)
         self._show_header(search.ROWS_EXPLAINED + 4)
         try:
-            self.next_line = search.open_search(search.Finder(os.getcwd(), self.cfg, past, fix), query, every_second=self.header.paint) or typed
+            self.next_line = search.open_search(search.Finder(os.getcwd(), self.cfg, past, fix), query, every_second=self.header.paint, prompt=self._prompt()) or typed
         finally:
             self.header.hide()
 
@@ -498,19 +511,21 @@ class SmartShell:
             return
         line, _, folder, _ = self.last_failure
         meaning, advice = self._meaning(self.last_failure)
-        print()
-        print(f"{look.paint(look.cross(), 'bad', self.theme)} {meaning}")
+        rows = [[("bad", look.cross()), ("", f" {meaning}")]]
         meant = meaning.partition("Did you mean: ")[2]
         fix, worked = fixes.best_fix(line, folder, self._denylist()) if self.cfg.get("fix_memory_enabled", True) else ("", 0)
         if advice and worked < 2:  # what worked here before beats general advice
-            print(look.paint(f"  Try: {advice}", "dim", self.theme))
+            rows.append([("dim", f"  Try: {advice}")])
         if fix:
-            print(look.paint(f"  {fix} fixed this here {worked} times" if worked > 1 else f"  This may help: {fix}", "dim", self.theme))
+            rows.append([("dim", f"  {fix} fixed this here {worked} times" if worked > 1 else f"  This may help: {fix}")])
             reason = risk_reason(fix)
             if reason:
-                print(f"  Careful with that one: {reason}.")
-        self.waiting = "" if "\n" in fix else fix or meant  # on the next prompt, never run by itself
+                rows.append([("", f"  Careful with that one: {reason}.")])
         print()
+        print("\n".join(look.card(rows, self.theme, notice.human_time(self.took) if self.took >= 1 else "")))
+        self.waiting = "" if "\n" in fix else fix or meant  # on the next prompt, never run by itself
+        if not self._on_glass():
+            print()
 
     def _use_theme(self) -> None:
         """Also after `smartsh theme`. The terminal gets its own colours back in run()."""
@@ -683,7 +698,7 @@ class SmartShell:
         change = moves.begin(line) if self.cfg.get("undo_enabled", True) else None
         started = time.monotonic()
         code, errors = runner.run([shell, "-lc", line], keep_errors=self.cfg.get("error_reading_enabled", False))
-        seconds = time.monotonic() - started
+        seconds = self.took = time.monotonic() - started
         replaced = moves.finish(change) if change else 0
         if change:
             trash.purge(float(self.cfg.get("trash_days", 30)))
@@ -735,26 +750,32 @@ class SmartShell:
     def _make_room(self, _=None) -> None:
         """The moment a line gets so long that the screen would scroll, the header goes away."""
         buffer = self.session.default_buffer
-        line = f"{self._folder()} > {buffer.text}{buffer.suggestion.text if buffer.suggestion else ''}"
-        if "\n" in line or get_cwidth(line) >= shutil.get_terminal_size().columns * header.SPARE:
+        line = f"{buffer.text}{buffer.suggestion.text if buffer.suggestion else ''}"
+        if "\n" in line or glass_prompt.width_of(self._prompt()) + get_cwidth(line) >= shutil.get_terminal_size().columns * header.SPARE:
             self.header.hide()
 
     def _at_the_prompt(self) -> None:
         if self.waiting and not self.session.default_buffer.text:
             self.session.default_buffer.suggestion = Suggestion(self.waiting)
         self._make_room()
+        if self._on_glass():
+            self.facts.look_again(os.getcwd(), self.session.app.invalidate)
         if self.header.size:
             self.session.app.create_background_task(self._keep_header())
 
     def _loop(self) -> int:
         self._show_banner()
+        self.breathe = self._on_glass()
         while True:
             try:
                 ready, self.next_line = self.next_line, ""
+                if self.breathe:
+                    print()
+                self.breathe = False
                 self._show_header()
                 try:
                     line = self.session.prompt(
-                        self._prompt(), rprompt=lambda: self._right_prompt(), default=ready, pre_run=self._at_the_prompt,
+                        self._prompt, rprompt=lambda: self._right_prompt(), default=ready, pre_run=self._at_the_prompt,
                     ).strip()
                 finally:
                     self.header.hide()
@@ -769,6 +790,7 @@ class SmartShell:
                     self._search(typed.strip(), typed)
                     continue
                 self.waiting = ""
+                self.breathe = bool(line) and self._on_glass()
             except KeyboardInterrupt:
                 print("Use 'exit' to quit.")
                 continue

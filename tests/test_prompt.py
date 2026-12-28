@@ -1,0 +1,152 @@
+"""The prompt on glass: what it shows, that it fits, and that slow questions never hold it up."""
+
+from __future__ import annotations
+
+import io
+import os
+import re
+import subprocess
+import tempfile
+import threading
+import time
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest.mock import patch
+
+from smartsh import look
+
+try:
+    from prompt_toolkit.application import create_app_session
+    from prompt_toolkit.input import create_pipe_input
+    from prompt_toolkit.output import DummyOutput
+    from prompt_toolkit.utils import get_cwidth
+
+    from smartsh import prompt
+    from smartsh import shell as shell_mod
+except ModuleNotFoundError:
+    prompt = None
+
+
+def light(colour: str) -> float:
+    parts = [int(colour[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+    r, g, b = (c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in parts)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+@unittest.skipIf(prompt is None, "prompt_toolkit not installed")
+class PromptTests(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name).resolve() / "shop"
+        self.dir.mkdir()
+
+    def repository(self) -> None:
+        subprocess.run(["git", "init", "-q", "-b", "trunk", str(self.dir)], check=True)
+        (self.dir / "package.json").write_text("{}")
+        (self.dir / "a").touch()
+
+    def ask(self, facts: "prompt.Facts", folder: Path) -> None:
+        """Start the questions and wait for the answers."""
+        before = set(threading.enumerate())
+        facts.look_again(str(folder), lambda: None)
+        for thread in set(threading.enumerate()) - before:
+            thread.join(10)
+
+    def test_what_it_shows(self) -> None:
+        facts = prompt.Facts()
+        self.assertRegex(" ".join(facts.pieces(str(self.dir), 200, False)), r"shop \d\d:\d\d$")
+        self.repository()
+        self.assertEqual(facts.pieces(str(self.dir), 200, False)[1], "trunk")  # at once, without asking git
+        with patch.object(prompt.shutil, "which", return_value="/x/node"):
+            real = prompt._output
+            with patch.object(prompt, "_output", side_effect=lambda argv, folder=None: "v22.24.0\n" if argv[0] == "node" else real(argv, folder)):
+                self.ask(facts, self.dir)
+        self.assertEqual(facts.pieces(str(self.dir), 200, False)[1:3], ["trunk +2", "node 22.24"])
+        (self.dir / "src").mkdir()
+        self.assertEqual(facts.pieces(str(self.dir / "src"), 200, True)[1:3], ["\ue0a0 trunk +2", "\ue718 22.24"])
+
+    def test_versions(self) -> None:
+        for program, text, expected in (("python3", "Python 3.13.1\n", "3.13"), ("rustc", "rustc 1.84.0 (x 2025)\n", "1.84"), ("go", "go version go1.23.4 linux/amd64\n", "1.23"), ("node", "", None)):
+            facts = prompt.Facts()
+            with patch.object(prompt.shutil, "which", return_value="x"), patch.object(prompt, "_output", return_value=text):
+                facts._ask_version(program, lambda: None)
+            self.assertEqual(facts.versions.get(program), expected)
+
+    def test_it_does_not_wait(self) -> None:
+        self.repository()
+        facts, done = prompt.Facts(), threading.Event()
+        with patch.object(prompt, "_output", side_effect=lambda *a: done.wait(5) and ""):
+            start = time.perf_counter()
+            facts.look_again(str(self.dir), lambda: None)
+            facts.pieces(str(self.dir), 100, True)
+            self.assertLess(time.perf_counter() - start, 0.2)
+            done.set()
+
+    def test_it_takes_half_of_the_window_at_most(self) -> None:
+        self.repository()
+        subprocess.run(["git", "-C", str(self.dir), "symbolic-ref", "HEAD", "refs/heads/" + "a-very-long-branch-name-" * 4], check=True)
+        facts = prompt.Facts()
+        for columns in range(20, 200, 7):
+            for shapes in (True, False):
+                drawn = prompt.draw(facts.pieces(str(self.dir), columns, shapes), False, shapes)
+                self.assertLessEqual(prompt.width_of(drawn), max(16, columns // 2) + 6, (columns, shapes))
+        self.assertIn("…", look.shorten("a" * 40, 24))
+        self.assertEqual(len(look.shorten("a" * 40, 24)), 24)
+
+    def test_every_piece_is_readable(self) -> None:
+        for shapes in (True, False):
+            for failed in (True, False):
+                for style, text in prompt.draw(["~/shop", "main +2", "node 22", "17:15"], failed, shapes):
+                    colours = re.findall(r"#[0-9a-f]{6}", style)
+                    if re.search(r"\w|❯", text) and not re.search("[\ue000-\uf8ff]", text):
+                        low, high = sorted(map(light, colours))
+                        self.assertGreater((high + 0.05) / (low + 0.05), 4.5, (style, text))
+        for place in range(0, 100, 5):
+            behind = light(prompt.fade(place, 100))
+            for text in (look._WARM["ink"], look.GLASS_DIM):
+                self.assertGreater((light(text) + 0.05) / (behind + 0.05), 4.5, (place, text))
+
+    def test_shapes_only_where_the_terminal_draws_them(self) -> None:
+        for env, expected in (({"TERM": "xterm-kitty"}, True), ({"TERM": "xterm-256color"}, False), ({"TERM": "xterm-256color", "TERM_PROGRAM": "WezTerm"}, True), ({"TERM": "xterm-kitty", "TMUX": "x"}, False)):
+            with patch.dict(os.environ, env, clear=True):
+                self.assertEqual(prompt.has_shapes(), expected, env)
+        self.assertFalse(re.search("[\ue000-\uf8ff]", "".join(t for _, t in prompt.draw(["a", "b"], False, False))))
+
+
+@unittest.skipIf(prompt is None, "prompt_toolkit not installed")
+class CardTests(unittest.TestCase):
+    ROWS = [[("bad", "✗"), ("", " " + "It went wrong for a reason that takes many words to explain. " * 3)], [("dim", "  This may help: npm install")]]
+
+    def test_the_card(self) -> None:
+        class Terminal(io.StringIO):
+            def isatty(self) -> bool:
+                return True
+
+        for columns in (40, 80, 200):
+            with patch("shutil.get_terminal_size", return_value=os.terminal_size((columns, 30))), redirect_stdout(Terminal()):
+                lines = [re.sub(r"\x1b\[[\d;]*m", "", line) for line in look.card(self.ROWS, "warm", "2s")]
+            self.assertEqual({get_cwidth(line) for line in lines}, {min(110, columns - 1)})
+            self.assertTrue(lines[0].endswith("2s "))
+            self.assertEqual(" ".join(" ".join(lines).replace(" 2s ", " ").split()), " ".join("".join(t for row in self.ROWS for _, t in [*row, ("", " ")]).split()))
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(look.card(self.ROWS[1:], "warm"), ["  This may help: npm install"])
+
+    def test_in_the_shell(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp, create_pipe_input() as pipe, create_app_session(input=pipe, output=DummyOutput()):
+            with patch.object(shell_mod, "HISTORY_PATH", Path(tmp) / "history"):
+                shell = shell_mod.SmartShell(overrides={"learning_enabled": False, "header_enabled": False, "fix_memory_enabled": False})
+            seen = []
+            pipe.send_text("echo " + "word " * 80 + "\rfalse\rexit\r")
+            with patch.object(shell_mod.look, "pick", return_value="warm"), patch.object(shell_mod.runner, "run", side_effect=[(0, ""), (1, "")]):
+                shell.session.app.after_render += lambda _: seen.append((shell._prompt()[-1][0], shell.last_failure is not None))
+                with redirect_stdout(io.StringIO()) as out:
+                    shell.run()
+            self.assertTrue(any("#ff8f7a" in style for style, failed in seen if failed))
+            self.assertFalse(any("#ff8f7a" in style for style, failed in seen if not failed))
+            self.assertIn("exit code 1", out.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

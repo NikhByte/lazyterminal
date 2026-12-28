@@ -286,6 +286,20 @@ The command still runs. Each warning is shown once per folder until you leave th
 - This folder comes first, then saved commands, other folders and recipes.
 - Turn it off with `smartsh set search_enabled off`.
 
+### The prompt
+
+```text
+ ~/shop  main +2  node 22.24  17:15  ❯ npm start
+```
+
+- In the warm theme the `smartsh` shell shows the folder, the git branch with the number of files that are not
+  committed, the version of the project's language (Node.js, Python, Rust or Go) and the time, on joined pieces of warm
+  glass. The glass goes on behind the command.
+- The arrow turns red after a command that failed. What went wrong is on reddish glass, with the time it took.
+- Git and the version are asked in the background, so the prompt never waits for them.
+- kitty, Ghostty and WezTerm draw the round ends and icons themselves. Other terminals get straight ends, whatever the font.
+- In a narrow window the last pieces are left out. `smartsh set glass_prompt_enabled off` gives the short prompt.
+
 ### The line at the top
 
 ```text
@@ -384,6 +398,7 @@ on/off. Run `smartsh reload` inside the shell after editing it.
 | `notice_seconds` | How long is long (20) |
 | `saved_commands_enabled` | `save NAME COMMAND` and `@NAME` |
 | `secret_check_enabled` | Looking for passwords and keys before `git commit` |
+| `glass_prompt_enabled` | The prompt on glass, with git branch, language version and time |
 | `header_enabled` | The line at the top of the `smartsh` shell |
 | `search_enabled` | The search with Ctrl+K and `smartsh search` |
 | `search_details_enabled` | The explanation beside the search. `Tab` changes it |

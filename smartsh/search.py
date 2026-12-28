@@ -168,6 +168,7 @@ class Screen:
     def __init__(self, finder: Finder, query: str = "", explained: bool = False) -> None:
         self.finder, self.query, self.explained = finder, query, explained
         self.selected, self.only_here, self.warm = 0, False, False
+        self.prompt: Fragments = []
         self.found = finder.items(query)
 
     def refresh(self) -> None:
@@ -182,7 +183,10 @@ class Screen:
         shown = self.query
         while get_cwidth(prompt + shown) > columns - 2 and shown:
             shown = shown[1:]
-        out: Fragments = [("class:accent", prompt[:-2]), ("", prompt[-2:]), ("bold", shown), ("reverse", " "), ("", "\n")]
+        start = [("class:accent", prompt[:-2]), ("", prompt[-2:])]
+        if self.prompt and sum(get_cwidth(t) for _, t in self.prompt) + get_cwidth(self.query) + 2 < columns:
+            start, shown = self.prompt, self.query  # the same prompt as the one it was opened from
+        out: Fragments = [*start, ("bold", shown), ("reverse", " "), ("", "\n")]
         edges = 2 if self.warm else 0
         if self.warm:
             columns = min(columns, 110)
@@ -213,7 +217,7 @@ class Screen:
                 picked = "class:pick" in style
                 style = style.replace("class:pick", "bold" if picked and "accent" not in style and "dim" not in style else "").replace("class:dim", "class:glass-dim")
                 for ch in text:
-                    behind = look.glass(place / width * 0.7 if picked else place / width, "top" if picked else "middle")
+                    behind = look.glass(place / width, "top" if picked else "middle")
                     line.append((f"{'' if 'class:' in style else look.GLASS_INK} {style} bg:{behind}", ch))
                     place += get_cwidth(ch)
             out.append(line)
@@ -277,7 +281,10 @@ class Screen:
         return [("bold" if role == "bold" else f"class:{role}" if role else "", line)]
 
 
-def open_search(finder: Finder, query: str = "", input=None, output=None, every_second: Callable[[], None] | None = None) -> str | None:
+def open_search(
+    finder: Finder, query: str = "", input=None, output=None, every_second: Callable[[], None] | None = None,
+    prompt: Fragments | None = None,
+) -> str | None:
     """Show it under the prompt. Returns the chosen line, or None when it was closed."""
     screen = Screen(finder, query, bool(finder.cfg.get("search_details_enabled", False)))
     kb = KeyBindings()
@@ -340,6 +347,7 @@ def open_search(finder: Finder, query: str = "", input=None, output=None, every_
 
     theme = look.pick(finder.cfg.get("theme"))
     screen.warm = theme == look.WARM
+    screen.prompt = prompt or []
     app: Application = Application(
         layout=Layout(Window(FormattedTextControl(picture, focusable=True, show_cursor=False), dont_extend_height=True)),
         key_bindings=kb, style=look.style(theme), color_depth=look.depth(theme), erase_when_done=True, input=input, output=output,
