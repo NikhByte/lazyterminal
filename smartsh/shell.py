@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import os
 import shlex
 import shutil
@@ -19,6 +20,7 @@ from prompt_toolkit.filters import Condition
 from prompt_toolkit.history import FileHistory
 from prompt_toolkit.key_binding import KeyBindings
 from prompt_toolkit.shortcuts import confirm
+from prompt_toolkit.utils import get_cwidth
 
 from .autocorrect import is_guess, maybe_autocorrect
 from .checks import find_warnings, health
@@ -27,7 +29,7 @@ from .errors import explain_error_output
 from .explain import explain_failure
 from .preview import preview
 from .project import ProjectCache
-from . import dirs, fixes, history, howto, leaks, look, moves, notice, runner, saved, search, stats, trash
+from . import dirs, fixes, header, history, howto, leaks, look, moves, notice, runner, saved, search, stats, trash
 from .defaults import BUILTINS, COMMAND_HINTS, EVERYDAY
 from .flags import MAX_LENGTH, explain_flags
 from .personalization import (
@@ -99,7 +101,9 @@ class SmartShell:
         self.next_line = ""  # put on the next prompt, for editing
         self.waiting = ""  # a fix, shown as grey text on the next prompt
         self.theme = look.TERMINAL
+        self.header = header.Header()
         self.last_success = ""  # for `save NAME`
+        self.clear_with: str | None = None  # Ctrl+L was pressed, with this on the line
         self.search_query: str | None = None  # Ctrl+K was pressed, with this on the line
         # for `why`: line, exit code, folder, and the error text when that is switched on (never written to disk)
         self.last_failure: tuple[str, int, str, str] | None = None
@@ -124,13 +128,27 @@ class SmartShell:
             reserve_space_for_menu=8,
             key_bindings=self._key_bindings(),
         )
+        self.session.default_buffer.on_text_changed += self._make_room
+        self.session.default_buffer.on_suggestion_set += self._make_room
 
     def _key_bindings(self) -> KeyBindings:
         kb = KeyBindings()
 
         @kb.add("c-space")
         def _(event) -> None:
+            self.header.hide()  # the menu needs the lines below
             event.app.current_buffer.start_completion(select_first=False)
+
+        @kb.add("tab", filter=Condition(lambda: self.header.size is not None and not get_app().current_buffer.complete_state))
+        def _(event) -> None:
+            self.header.hide()
+            event.app.current_buffer.start_completion(insert_common_part=True)
+
+        @kb.add("c-l")
+        def _(event) -> None:
+            self.clear_with = event.app.current_buffer.text
+            event.app.erase_when_done = True
+            event.app.exit(result="")
 
         # elsewhere on the line Ctrl+K deletes to the end, as in every shell
         @Condition
@@ -436,7 +454,11 @@ class SmartShell:
             known = fixes.best_fix(line, folder, self._denylist())[0]
             fix = (line, known) if known and folder == os.getcwd() else None
         past = history.load(os.getcwd(), self._denylist(), self.learning_store.data_path)
-        self.next_line = search.open_search(search.Finder(os.getcwd(), self.cfg, past, fix), query) or typed
+        self._show_header(search.ROWS_EXPLAINED + 2)
+        try:
+            self.next_line = search.open_search(search.Finder(os.getcwd(), self.cfg, past, fix), query, every_second=self.header.paint) or typed
+        finally:
+            self.header.hide()
 
     def _history(self, query: str) -> None:
         if not self.cfg.get("history_search_enabled", True):
@@ -697,19 +719,46 @@ class SmartShell:
             look.undress(self.theme)
             self.theme = look.TERMINAL
 
-    def _show_waiting(self) -> None:
-        if self.waiting:
+    def _show_header(self, room: int = 0) -> None:
+        if self.cfg.get("header_enabled", True):
+            self.header.show(self.theme, room)
+
+    async def _keep_header(self) -> None:
+        while self.header.size:
+            await asyncio.sleep(1)
+            self.header.paint()
+
+    def _make_room(self, _=None) -> None:
+        """The moment a line gets so long that the screen would scroll, the header goes away."""
+        buffer = self.session.default_buffer
+        line = f"{look.short_folder(os.getcwd())} > {buffer.text}{buffer.suggestion.text if buffer.suggestion else ''}"
+        if "\n" in line or get_cwidth(line) >= shutil.get_terminal_size().columns * header.SPARE:
+            self.header.hide()
+
+    def _at_the_prompt(self) -> None:
+        if self.waiting and not self.session.default_buffer.text:
             self.session.default_buffer.suggestion = Suggestion(self.waiting)
+        self._make_room()
+        if self.header.size:
+            self.session.app.create_background_task(self._keep_header())
 
     def _loop(self) -> int:
         self._show_banner()
         while True:
             try:
                 ready, self.next_line = self.next_line, ""
-                line = self.session.prompt(
-                    self._prompt(), rprompt=lambda: self._right_prompt(), default=ready,
-                    pre_run=None if ready else self._show_waiting,
-                ).strip()
+                self._show_header()
+                try:
+                    line = self.session.prompt(
+                        self._prompt(), rprompt=lambda: self._right_prompt(), default=ready, pre_run=self._at_the_prompt,
+                    ).strip()
+                finally:
+                    self.header.hide()
+                if self.clear_with is not None:
+                    self.next_line, self.clear_with = self.clear_with, None
+                    self.session.app.erase_when_done = False
+                    print("\x1b[H\x1b[2J", end="", flush=True)
+                    continue
                 if self.search_query is not None:
                     typed, self.search_query = self.search_query, None
                     self.session.app.erase_when_done = False

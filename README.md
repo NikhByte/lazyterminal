@@ -286,6 +286,18 @@ The command still runs. Each warning is shown once per folder until you leave th
 - This folder comes first, then saved commands, other folders and recipes.
 - Turn it off with `smartsh set search_enabled off`.
 
+### The line at the top
+
+```text
+ TIME 16:22:12 │ CPU  15% (57°C) │ RAM 12.9G (57%) │ NET ↓195K/s ↑35K/s │ BAT 80% │ DISK 74% │ UP 2h 7m
+```
+
+- The `smartsh` shell shows it at the top of the window while the prompt waits, and updates it every second.
+- It steps aside while a command runs, so programs have the whole window and no line of output is lost.
+- In a narrow window it shows less. A menu or a very long line also takes its place until the next prompt.
+- Linux shows everything it can find; macOS shows the time, the load and the disk.
+- Everything is read on your computer and nothing is stored. Turn it off with `smartsh set header_enabled off`.
+
 ### The look
 
 While the `smartsh` shell is open it uses warm dark colours, and gives your terminal its own colours back when you
@@ -369,6 +381,7 @@ on/off. Run `smartsh reload` inside the shell after editing it.
 | `notice_seconds` | How long is long (20) |
 | `saved_commands_enabled` | `save NAME COMMAND` and `@NAME` |
 | `secret_check_enabled` | Looking for passwords and keys before `git commit` |
+| `header_enabled` | The line at the top of the `smartsh` shell |
 | `search_enabled` | The search with Ctrl+K and `smartsh search` |
 | `search_details_enabled` | The explanation beside the search. `Tab` changes it |
 | `menu_while_typing_enabled` | The menu of suggestions opens by itself while you type. Off by default: `Tab` opens it |

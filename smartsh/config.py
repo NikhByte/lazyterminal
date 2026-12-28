@@ -33,6 +33,7 @@ def default_config() -> dict:
         "notice_seconds": 20,
         "secret_check_enabled": True,
         "saved_commands_enabled": True,
+        "header_enabled": True,
         "search_enabled": True,
         "search_details_enabled": False,
         "menu_while_typing_enabled": False,
