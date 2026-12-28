@@ -77,6 +77,9 @@ beyond typos.
   because `node_modules` is missing. See [What is checked before running](#what-is-checked-before-running).
 - **A home screen.** `Ctrl+K` in the `smartsh` shell, or `smartsh home` anywhere: the last failure and its fix, the
   state of your project, your week, and one search for everything. See [The home screen](#the-home-screen).
+- **Long commands.** When a command took more than 20 seconds, the `smartsh` shell says how long, rings the bell and
+  shows a desktop notification with the command's name. While you type a slow command again, it says how long it
+  usually takes. Editors, logins and servers are left out.
 - **History search.** `smartsh history [words]` opens a list of commands that worked before, this folder's first.
   See [Searching past commands](#searching-past-commands).
 - **Folder typos.** `cd botcontrl` finds `BotControl` and goes there. With several close matches
@@ -339,6 +342,8 @@ on/off. Run `smartsh reload` inside the shell after editing it.
 | `fix_memory_enabled` | Remembering what fixed a failed command |
 | `fix_memory_in_terminal_enabled` | The same in bash, zsh and fish. Off by default, for terminals opened after the change |
 | `project_checks_enabled` | Warnings before a project command that will likely fail |
+| `notice_enabled` | Telling when a long command has finished |
+| `notice_seconds` | How long is long (20) |
 | `home_enabled` | The home screen, and Ctrl+K in the `smartsh` shell |
 | `home_motion_enabled` | Moving lights on the home screen |
 | `theme` | The look of the home screen: `glass`, `neon`, `light` or `plain`. Change it with `smartsh theme` |

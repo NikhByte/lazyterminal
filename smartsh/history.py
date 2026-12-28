@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .config import ensure_config
+from .notice import human_time
 from .personalization import LEARNING_PATH, NOT_SUGGESTED, extract_base_command, is_sensitive_command
 from .storage import read_json
 
@@ -26,10 +27,21 @@ class Past:
     here: int  # how often it worked in this folder
     count: int  # and everywhere
     last_used: str
+    seconds: float = 0.0  # its usual time, when it takes more than a second
+
+    @property
+    def used(self) -> str:
+        times = f"here {self.here}x" if self.here else f"{self.count}x"
+        return f"{times}, {human_time(self.seconds)}" if self.seconds >= 5 else times
 
 
 def _number(value: object) -> int:
     return value if isinstance(value, int) else 0
+
+
+def _seconds(entry: dict) -> float:
+    value = entry.get("seconds")
+    return float(value) if isinstance(value, (int, float)) else 0.0
 
 
 def load(folder: str, denylist: list[str], path: Path | None = None) -> list[Past]:
@@ -43,7 +55,7 @@ def load(folder: str, denylist: list[str], path: Path | None = None) -> list[Pas
             continue
         folders = entry.get("cwd_counts")
         here = _number(folders.get(folder)) if isinstance(folders, dict) else 0
-        found.append(Past(command, here, _number(entry.get("count")), str(entry.get("last_used") or "")))
+        found.append(Past(command, here, _number(entry.get("count")), str(entry.get("last_used") or ""), _seconds(entry)))
     found.sort(key=lambda p: p.last_used, reverse=True)
     return sorted(found, key=lambda p: p.here == 0)
 
@@ -78,9 +90,8 @@ def search(past: list[Past], query: str = "", input=None, output=None) -> str | 
         text = []
         for n, p in enumerate(found[first : first + ROWS], start=first):
             command = " ".join(p.command.splitlines())
-            used = f"here {p.here}x" if p.here else f"{p.count}x"
             text.append(("reverse" if n == selected else "", f"{'>' if n == selected else ' '} {command}"))
-            text.append(("ansibrightblack", f"  {used}\n"))
+            text.append(("ansibrightblack", f"  {p.used}\n"))
         return text
 
     def footer() -> list[tuple[str, str]]:

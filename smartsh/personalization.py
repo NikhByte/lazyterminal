@@ -124,7 +124,7 @@ class PersonalizationStore:
         self.data = default_learning_data()
         self.save()
 
-    def record_success(self, line: str, cwd: str, previous_base: str | None) -> None:
+    def record_success(self, line: str, cwd: str, previous_base: str | None, seconds: float = 0.0) -> None:
         cmd = line.strip()
         if not cmd:
             return
@@ -158,6 +158,9 @@ class PersonalizationStore:
             prev_counts = entry.setdefault("prev_counts", {})
             if previous_base:
                 prev_counts[previous_base] = int(prev_counts.get(previous_base, 0)) + 1
+            if seconds >= 1:  # the usual time: the average, where the latest runs count most
+                usual = entry.get("seconds")
+                entry["seconds"] = round((usual + seconds) / 2, 1) if isinstance(usual, (int, float)) else round(seconds, 1)
             data["updated_at"] = entry["last_used"]
             self.data = data
 
@@ -181,6 +184,11 @@ class PersonalizationStore:
         found.sort(key=lambda item: item[2], reverse=True)
         found.sort(key=lambda item: item[1], reverse=True)
         return [(cmd, count) for cmd, count, _ in found[:limit]]
+
+    def usual_time(self, command: str) -> float:
+        """In seconds; 0 when it is quick or not known."""
+        usual = self.data.get("commands", {}).get(command, {}).get("seconds")
+        return float(usual) if isinstance(usual, (int, float)) else 0.0
 
     def times_used(self, command: str) -> int:
         return int(self.data.get("commands", {}).get(command, {}).get("count", 0))

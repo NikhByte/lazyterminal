@@ -26,6 +26,8 @@ def default_config() -> dict:
         "fix_memory_in_terminal_enabled": False,
         "project_checks_enabled": True,
         "history_search_enabled": True,
+        "notice_enabled": True,
+        "notice_seconds": 20,
         "home_enabled": True,
         "home_motion_enabled": True,
         "theme": "glass",

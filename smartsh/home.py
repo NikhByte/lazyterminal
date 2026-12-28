@@ -115,7 +115,7 @@ class Home:
         if self.failure and self.failure.fix and fits(self.failure.fix, self.failure.line):
             found.append(Item(self.failure.fix, f"fixed {self.failure.line}", self.failure.fix))
         commands = [
-            Item(p.command, f"here {p.here}x" if p.here else f"{p.count}x", p.command)
+            Item(p.command, p.used, p.command)
             for p in self.past if fits(p.command) and (p.here or not only_here)
         ]
         known = {i.line for i in found}

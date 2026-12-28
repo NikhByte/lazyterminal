@@ -7,6 +7,7 @@ import os
 import shlex
 import shutil
 import subprocess
+import time
 import difflib
 from pathlib import Path
 from typing import Callable
@@ -28,7 +29,7 @@ from .errors import explain_error_output
 from .explain import explain_failure
 from .preview import preview
 from .project import ProjectCache
-from . import dirs, fixes, history, home, howto, runner, stats, trash
+from . import dirs, fixes, history, home, howto, notice, runner, stats, trash
 from .defaults import BUILTINS, COMMAND_HINTS, EVERYDAY
 from .flags import MAX_LENGTH, explain_flags
 from .personalization import (
@@ -256,6 +257,9 @@ class SmartShell:
 
         if stripped in BUILTINS:
             return BUILTINS[stripped].lower()
+        usual = self.learning_store.usual_time(stripped)
+        if usual >= 5:
+            return f"usually takes {notice.human_time(usual)}"
         # prompt_toolkit hides a hint that would touch the typed text, so fit it into what is left
         room = shutil.get_terminal_size().columns - len(f"smartsh {Path.cwd().name} > ") - len(line) - 3
         flags = explain_flags(stripped, min(room, MAX_LENGTH))
@@ -517,13 +521,14 @@ class SmartShell:
         self.pending_sensitive_confirmation = line
         return False
 
-    def _record_learning(self, line: str) -> None:
+    def _record_learning(self, line: str, seconds: float = 0.0) -> None:
         if not self._should_learn(line):
             return
         self.learning_store.record_success(
             line=line,
             cwd=str(Path.cwd()),
             previous_base=self.last_successful_base,
+            seconds=seconds,
         )
         self.last_successful_base = extract_base_command(line)
 
@@ -602,10 +607,15 @@ class SmartShell:
                 print(f"Heads up: {warning}")
 
         shell = os.environ.get("SHELL", "/bin/bash")
+        started = time.monotonic()
         code, errors = runner.run([shell, "-lc", line], keep_errors=self.cfg.get("error_reading_enabled", False))
+        seconds = time.monotonic() - started
+        long_enough = seconds >= float(self.cfg.get("notice_seconds", 20))
+        if self.cfg.get("notice_enabled", True) and long_enough and code != 130 and not notice.is_yours(line):
+            notice.finished(line, seconds, code)
         self._finished(line, code, errors)
         if code == 0:
-            self._record_learning(line)
+            self._record_learning(line, 0.0 if notice.is_yours(line) else seconds)
             return True
         if code == 130:  # Ctrl+C is a choice, not a failure
             print()
