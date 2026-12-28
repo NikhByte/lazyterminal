@@ -12,6 +12,16 @@ import re
 
 from .safety import split_commands
 
+# keys that are recognisable by their first letters
+KEY_SHAPES = [
+    re.compile(pattern)
+    for pattern in (
+        r"\b(?:AKIA|ASIA)[0-9A-Z]{12,}",
+        r"\b(?:gh[opusr]_|github_pat_|glpat-|xox[abeoprs]-|[rs]k_(?:live|test)_|npm_|hf_|AIza)[\w-]{16,}",
+        r"(?<![\w-])sk-(?=[\w-]*\d)[\w-]{16,}",
+        r"\beyJ[\w-]{8,}\.[\w-]{8,}",
+    )
+]
 _ANYWHERE = [
     re.compile(pattern)
     for pattern in (
@@ -21,13 +31,8 @@ _ANYWHERE = [
         r"(?i)\b[a-z][a-z0-9+.-]*://[^\s/@:\"']*:[^\s/@$\"'][^\s/@\"']*@",  # scheme://user:password@host
         r"\bpass:[^\s\"'$]",  # openssl -passin pass:...
         r"(?i)(?<!\S)--(?:pass|passphrase|pwd)(?:=|\s+)[\"']?[^\s\"'$-]",
-        # keys that are recognisable by their first letters
-        r"\b(?:AKIA|ASIA)[0-9A-Z]{12,}",
-        r"\b(?:gh[opusr]_|github_pat_|glpat-|xox[abeoprs]-|[rs]k_(?:live|test)_|npm_|hf_|AIza)[\w-]{16,}",
-        r"(?<![\w-])sk-(?=[\w-]*\d)[\w-]{16,}",
-        r"\beyJ[\w-]{8,}\.[\w-]{8,}",
     )
-]
+] + KEY_SHAPES
 
 _ASSIGNMENT = re.compile(r"(?:^|[\s;&|(\"'])([A-Za-z_]\w*)=[\"']?([^\s\"']+)")
 _SECRET_NAME = re.compile(r"(?i)(?:^|_)(?:pass|pw|auth|credentials?)$|_(?:key|key_?id|pwd)$")

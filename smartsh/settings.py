@@ -17,6 +17,7 @@ SWITCHES = {
     "project_checks_enabled": "warn before a project command that will likely fail",
     "history_search_enabled": "searching past commands with smartsh history",
     "notice_enabled": "tell when a long command has finished",
+    "secret_check_enabled": "look for passwords and keys before a git commit",
     "home_enabled": "the home screen: smartsh home, or Ctrl+K in the smartsh shell",
     "home_motion_enabled": "moving lights on the home screen",
     "damage_preview_enabled": "say how much a risky rm or git clean would delete",

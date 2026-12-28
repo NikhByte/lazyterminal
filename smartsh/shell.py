@@ -29,7 +29,7 @@ from .errors import explain_error_output
 from .explain import explain_failure
 from .preview import preview
 from .project import ProjectCache
-from . import dirs, fixes, history, home, howto, notice, runner, stats, trash
+from . import dirs, fixes, history, home, howto, leaks, notice, runner, stats, trash
 from .defaults import BUILTINS, COMMAND_HINTS, EVERYDAY
 from .flags import MAX_LENGTH, explain_flags
 from .personalization import (
@@ -699,6 +699,19 @@ class SmartShell:
                     print("Command canceled.")
                     stats.record("stopped", stats.command_label(line), self.cfg)
                     continue
+
+            if self.cfg.get("secret_check_enabled", True):
+                found = leaks.find(line, os.getcwd())
+                if found:
+                    print("Careful: this commit would save something private in git.")
+                    for text in found[:5]:
+                        print(f"  {text}")
+                    if len(found) > 5:
+                        print(f"  and {len(found) - 5} more")
+                    if not self._ask("Commit it anyway?"):
+                        print("Command canceled.")
+                        stats.record("stopped", stats.command_label(line), self.cfg)
+                        continue
 
             if not self._handle_sensitive_guard(line):
                 continue

@@ -28,6 +28,7 @@ def default_config() -> dict:
         "history_search_enabled": True,
         "notice_enabled": True,
         "notice_seconds": 20,
+        "secret_check_enabled": True,
         "home_enabled": True,
         "home_motion_enabled": True,
         "theme": "glass",
