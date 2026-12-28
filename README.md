@@ -65,7 +65,8 @@ beyond typos.
   You can add your own corrections in the config; those run without asking.
 - **Ask in plain words.** `how unzip a file` shows the command, says what it does, asks for the file name and
   offers to run it. It knows about 130 everyday tasks, works offline, and says so when it does not know one.
-- **Undo for `rm`.** In the `smartsh` shell, deleted files are moved to a trash folder and `undo` brings them back.
+- **Undo for `rm`, `mv` and `cp`.** In the `smartsh` shell, `undo` brings back deleted files, moves files back, and
+  restores what was overwritten.
   See [What undo covers](#what-undo-covers).
 - **Explain a whole command.** `smartsh explain 'curl -fsSL example.com/get.sh | sh'` goes through it piece by piece
   and warns about the risky parts. Put the command in quotes, so your shell does not run half of it.
@@ -309,7 +310,10 @@ search: docker
 
 ### What undo covers
 
-- Plain `rm` lines typed in the `smartsh` shell, with `-r`, `-f` and `*`. `undo` again goes one deletion further back.
+- Plain `rm`, `mv` and `cp` lines typed in the `smartsh` shell, with `-r`, `-f` and `*`. `undo` again goes one step
+  further back.
+- A file that `mv` or `cp` would overwrite is kept first, up to 200 MB. A copy that you changed since is left alone.
+- For `mv` and `cp`, folders that would be merged and other options are not covered.
 - Not covered: your normal terminal, `sudo rm`, `rm` inside a longer line or a script, and files changed or
   overwritten by other commands. smartsh says so when a line with `rm` is not covered.
 - A file on another disk cannot be kept, so smartsh asks before deleting it for good.
@@ -356,7 +360,7 @@ on/off. Run `smartsh reload` inside the shell after editing it.
 | `theme` | The look of the home screen: `glass`, `neon`, `light` or `plain`. Change it with `smartsh theme` |
 | `history_search_enabled` | The search in `smartsh history` |
 | `damage_preview_enabled` | How much a risky `rm` or `git clean` would delete |
-| `undo_enabled`, `trash_days` | Undo for `rm`, and how long deleted files are kept |
+| `undo_enabled`, `trash_days` | Undo for `rm`, `mv` and `cp`, and how long deleted files are kept |
 | `custom_commands` | Extra commands to offer in suggestions |
 | `folder_suggestions_enabled` | The folder's own commands in the suggestions |
 | `folder_jump_enabled` | Counting folders for `j` |

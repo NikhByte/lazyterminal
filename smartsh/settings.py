@@ -22,7 +22,7 @@ SWITCHES = {
     "home_enabled": "the home screen: smartsh home, or Ctrl+K in the smartsh shell",
     "home_motion_enabled": "moving lights on the home screen",
     "damage_preview_enabled": "say how much a risky rm or git clean would delete",
-    "undo_enabled": "keep files deleted with rm, for undo",
+    "undo_enabled": "undo for rm, mv and cp",
     "command_explain_enabled": "show the hint on the right",
     "error_explain_enabled": "explain failed commands",
     "error_reading_enabled": "read the error text of failed commands, for why (experimental)",

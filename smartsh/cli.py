@@ -18,7 +18,7 @@ USAGE = """usage: smartsh [--no-explain] [--help] [--version] [command]
   explain "MESSAGE"     explain an error message (use - to read it from a pipe)
   explain 'COMMAND'     say what each part of a command does, for example: smartsh explain 'ls -la | wc -l'
   how WORDS             find a command in plain words, for example: smartsh how unzip a file
-  undo                  bring back what the last rm in the smartsh shell deleted
+  undo                  take back the last rm, mv or cp in the smartsh shell
   trash [empty]         list what undo can bring back, or delete it for good
   dirs                  list the folders you use most (j NAME jumps to one); dirs reset forgets them
   home [WORDS]          one screen for the last failure, this project and a search for everything

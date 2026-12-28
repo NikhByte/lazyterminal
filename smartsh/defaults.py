@@ -132,7 +132,7 @@ BUILTINS = {
     "why": "Explain the last failed command, and what fixed it before",
     "save": "Give a command a short name: save deploy ssh {server} ./deploy.sh",
     "smartsh saved": "List your saved commands, used as @name",
-    "undo": "Bring back what the last rm deleted",
+    "undo": "Take back the last rm, mv or cp",
     "smartsh trash": "List what undo can bring back",
     "smartsh here": "Show what smartsh found in this folder",
     "j": "Jump to a folder you use: j api",

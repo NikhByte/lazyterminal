@@ -29,7 +29,7 @@ from .errors import explain_error_output
 from .explain import explain_failure
 from .preview import preview
 from .project import ProjectCache
-from . import dirs, fixes, history, home, howto, leaks, notice, runner, saved, stats, trash
+from . import dirs, fixes, history, home, howto, leaks, moves, notice, runner, saved, stats, trash
 from .defaults import BUILTINS, COMMAND_HINTS, EVERYDAY
 from .flags import MAX_LENGTH, explain_flags
 from .personalization import (
@@ -626,9 +626,15 @@ class SmartShell:
                 print(f"Heads up: {warning}")
 
         shell = os.environ.get("SHELL", "/bin/bash")
+        change = moves.begin(line) if self.cfg.get("undo_enabled", True) else None
         started = time.monotonic()
         code, errors = runner.run([shell, "-lc", line], keep_errors=self.cfg.get("error_reading_enabled", False))
         seconds = time.monotonic() - started
+        replaced = moves.finish(change) if change else 0
+        if change:
+            trash.purge(float(self.cfg.get("trash_days", 30)))
+        if replaced:
+            print(f"Replaced {replaced} file{'' if replaced == 1 else 's'}. Type undo to take it back.")
         long_enough = seconds >= float(self.cfg.get("notice_seconds", 20))
         if self.cfg.get("notice_enabled", True) and long_enough and code != 130 and not notice.is_yours(line):
             notice.finished(line, seconds, code)
