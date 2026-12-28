@@ -679,7 +679,7 @@ class SmartShell:
             for warning in find_warnings(line, os.getcwd(), self.shown_warnings):
                 print(f"Heads up: {warning}")
 
-        shell = os.environ.get("SHELL", "/bin/bash")
+        shell = next((s for s in (os.environ.get("SHELL"), "/bin/bash") if s and shutil.which(s)), "/bin/sh")
         change = moves.begin(line) if self.cfg.get("undo_enabled", True) else None
         started = time.monotonic()
         code, errors = runner.run([shell, "-lc", line], keep_errors=self.cfg.get("error_reading_enabled", False))

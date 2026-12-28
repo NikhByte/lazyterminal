@@ -61,6 +61,13 @@ class ShellBehaviorTests(unittest.TestCase):
             printed = [" ".join(str(arg) for arg in call.args) for call in mock_print.call_args_list]
             self.assertTrue(any("Command not found." in line for line in printed))
 
+    def test_a_shell_that_does_not_exist(self) -> None:
+        shell = SmartShell(overrides={"learning_enabled": False, "fix_memory_enabled": False})
+        for value in ("/no/such/shell", ""):
+            with patch.dict("os.environ", {"SHELL": value}), patch("smartsh.shell.runner.run", return_value=(0, "")) as run:
+                shell._run_external("true")
+            self.assertIn(run.call_args.args[0][0], {"/bin/bash", "/bin/sh"})
+
     def test_sensitive_guard_first_attempt_blocks(self) -> None:
         shell = SmartShell()
         blocked = shell._handle_sensitive_guard("echo token=abc123")
