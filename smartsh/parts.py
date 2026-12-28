@@ -79,11 +79,16 @@ def _describe(words: list[str]) -> list[str]:
     name = plain[0].rsplit("/", 1)[-1]
     pair = f"{name} {plain[1]}" if len(plain) > 1 else name
     title = pair if pair in COMMAND_HINTS else name
+    triple = " ".join([name, *plain[1:3]])
+    if triple in COMMAND_HINTS:
+        title = triple
     lines.append(f"{title}: {COMMAND_HINTS.get(title, 'a program smartsh has no notes on')}")
 
     table, args = table_for([name, *plain[1:]])
     if title == pair and args and len(plain) > 1 and args[0] == plain[1]:
         args = args[1:]
+    if title == triple:
+        args = plain[3:]
     rest: list[str] = []
     if name == "tar" and args and table and not args[0].startswith("-") and set(args[0]) <= set(table):
         args = ["-" + args[0], *args[1:]]

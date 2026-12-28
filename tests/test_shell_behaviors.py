@@ -59,7 +59,7 @@ class ShellBehaviorTests(unittest.TestCase):
             mock_run.return_value.returncode = 127
             shell._run_external("does-not-exist")
             printed = [" ".join(str(arg) for arg in call.args) for call in mock_print.call_args_list]
-            self.assertTrue(any(line.startswith("explain:") for line in printed))
+            self.assertTrue(any("Command not found." in line for line in printed))
 
     def test_sensitive_guard_first_attempt_blocks(self) -> None:
         shell = SmartShell()

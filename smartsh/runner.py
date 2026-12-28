@@ -41,12 +41,29 @@ def run(argv: list[str], keep_errors: bool = False) -> tuple[int, str]:
     return _exit_code(_wait(subprocess.Popen(argv))), ""
 
 
+def _wait_aside(process: subprocess.Popen) -> tuple[list[int], int]:
+    """Wait in a thread, where Ctrl+C cannot cut in just as the exit code is read (it then looks like success).
+    Returns where the code will be, and a pipe that becomes readable once it is there."""
+    codes: list[int] = []
+    ended, tell = os.pipe()
+
+    def wait() -> None:
+        codes.append(process.wait())
+        os.close(tell)
+
+    threading.Thread(target=wait, daemon=True).start()
+    return codes, ended
+
+
 def _wait(process: subprocess.Popen) -> int:
-    while True:
+    codes, ended = _wait_aside(process)
+    while not codes:
         try:
-            return process.wait()
+            select.select([ended], [], [])
         except KeyboardInterrupt:  # the command got it too, and decides what to do
             pass
+    os.close(ended)
+    return codes[0]
 
 
 def _exit_code(code: int) -> int:
@@ -118,18 +135,11 @@ def _run_reading_errors(argv: list[str], terminal: int, side: int) -> tuple[int,
     termios.tcsetattr(side, termios.TCSANOW, mode)
     _copy_size(terminal)
 
-    ended, tell = os.pipe()
     in_main = threading.current_thread() is threading.main_thread()
     resized = signal.signal(signal.SIGWINCH, lambda *_: _copy_size(terminal)) if in_main else None
     try:
         process = subprocess.Popen(argv, stderr=side)
-        codes: list[int] = []
-
-        def wait() -> None:
-            codes.append(process.wait())
-            os.write(tell, b".")
-
-        threading.Thread(target=wait, daemon=True).start()
+        codes, ended = _wait_aside(process)
         finished = False
         while not finished:
             try:
@@ -150,7 +160,6 @@ def _run_reading_errors(argv: list[str], terminal: int, side: int) -> tuple[int,
             signal.signal(signal.SIGWINCH, resized or signal.SIG_DFL)
         os.close(side)
     os.close(ended)
-    os.close(tell)
     threading.Thread(target=_pass_on_rest, args=(terminal,), daemon=True).start()
     return _exit_code(codes[0]), plain_text(bytes(kept))
 

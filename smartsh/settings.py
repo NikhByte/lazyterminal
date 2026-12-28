@@ -19,8 +19,9 @@ SWITCHES = {
     "notice_enabled": "tell when a long command has finished",
     "secret_check_enabled": "look for passwords and keys before a git commit",
     "saved_commands_enabled": "saved commands: save NAME COMMAND, then @NAME",
-    "home_enabled": "the home screen: smartsh home, or Ctrl+K in the smartsh shell",
-    "home_motion_enabled": "moving lights on the home screen",
+    "search_enabled": "the search: Ctrl+K in the smartsh shell, or smartsh search",
+    "search_details_enabled": "explain the selected command beside the search (Tab changes it)",
+    "menu_while_typing_enabled": "open the menu of suggestions by itself; when off, Tab opens it",
     "damage_preview_enabled": "say how much a risky rm or git clean would delete",
     "undo_enabled": "undo for rm, mv and cp",
     "command_explain_enabled": "show the hint on the right",
@@ -41,21 +42,21 @@ def store(name: str, value: object) -> None:
 
 
 def theme_main(args: list[str]) -> int:
-    from .glass import NAMES, PLAIN, full_colour
+    from .look import NAMES, WARM, can_be_warm
 
     now = config.ensure_config().get("theme")
     if not args:
         for name in NAMES:
             print(f"  {name}{'  (in use)' if name == now else ''}")
-        print("Change it with, for example: smartsh theme neon")
+        print("Change it with, for example: smartsh theme terminal")
         return 0
     if len(args) != 1 or args[0] not in NAMES:
         print(f"usage: smartsh theme {'|'.join(NAMES)}", file=sys.stderr)
         return 2
     store("theme", args[0])
     print(f"Theme: {args[0]}")
-    if args[0] != PLAIN and not full_colour():
-        print("This terminal does not report 24-bit colour, or this is ssh, so the plain look is used here.")
+    if args[0] == WARM and not can_be_warm():
+        print("This terminal is not known to let a program set its colours, so its own are used here.")
     return 0
 
 

@@ -17,15 +17,6 @@ from smartsh import stats, year
 from smartsh.cli import main
 from smartsh.defaults import DEFAULT_SENSITIVE_PATTERNS as DENY
 
-try:
-    from prompt_toolkit.input import create_pipe_input
-    from prompt_toolkit.output import DummyOutput
-    from prompt_toolkit.utils import get_cwidth
-
-    from smartsh import glass
-except ModuleNotFoundError:
-    glass = None
-
 
 class YearTests(unittest.TestCase):
     def setUp(self) -> None:
@@ -65,7 +56,7 @@ class YearTests(unittest.TestCase):
         self.fill()
         code, text = self.cli()
         self.assertEqual(code, 0)
-        self.assertIn("git push (42x)", text)
+        self.assertRegex(text, r"git push +█+ 42x")
         self.assertIn("3m 12s", text)
         path = str(self.dir / "card.svg")
         self.assertEqual(self.cli(path)[0], 0)
@@ -76,20 +67,6 @@ class YearTests(unittest.TestCase):
         self.assertEqual(self.cli(path)[0], 1)  # an existing file is never replaced
         self.assertEqual(self.cli(str(self.dir / "no" / "x.svg"))[0], 1)
         self.assertEqual(self.cli("card.png")[0], 2)
-
-    @unittest.skipIf(glass is None, "prompt_toolkit not installed")
-    def test_the_card(self) -> None:
-        self.fill()
-        y = year.collect(DENY)
-        for theme in glass.NAMES:
-            for size in ((50, 16), (80, 24), (200, 50)):
-                rows = "".join(t for _, t in year.draw(y, *size, theme)).split("\n")
-                self.assertEqual(({get_cwidth(r) for r in rows}, len(rows)), ({size[0]}, size[1]))
-        self.assertIn("typos fixed, mostly gti -> git", "".join(t for _, t in year.draw(y, 90, 30, "plain")))
-        for key in ("\x1b", "q", "\r", "\x03"):
-            with create_pipe_input() as pipe:
-                pipe.send_text(key)
-                year.show(y, "glass", input=pipe, output=DummyOutput())
 
 
 if __name__ == "__main__":

@@ -76,8 +76,10 @@ beyond typos.
   remembers it for that folder. After the next failure it says so. See [What fix memory keeps](#what-fix-memory-keeps).
 - **Check before running.** The `smartsh` shell warns before a project command that will likely fail, for example
   because `node_modules` is missing. See [What is checked before running](#what-is-checked-before-running).
-- **A home screen.** `Ctrl+K` in the `smartsh` shell, or `smartsh home` anywhere: the last failure and its fix, the
-  state of your project, your week, and one search for everything. See [The home screen](#the-home-screen).
+- **Search under the prompt.** `Ctrl+K` in the `smartsh` shell opens a short list of your commands, saved commands and
+  recipes, right where you type. See [The search](#the-search).
+- **The fix waits for you.** After an error in the `smartsh` shell, the command that fixed it before is on the next
+  prompt in grey. The right arrow takes it. Typing anything else ignores it.
 - **Saved commands.** `save deploy ssh {server} ./deploy.sh` gives a command a short name. `@deploy web1` runs it, and
   `@deploy` asks for the server. `save deploy` alone keeps the last command that worked. In your normal terminal,
   `smartsh saved deploy web1` prints it.
@@ -215,10 +217,10 @@ Without this, smartsh only knows the command and its exit code. Switch it on wit
 `smartsh set error_reading_enabled on`:
 
 ```text
-smartsh app > python3 -c "import nope"
+~/app ❯ python3 -c "import nope"
 ModuleNotFoundError: No module named 'nope'
-explain: Python cannot find the module 'nope'. It is not installed for the Python you are running.
-try:     python3 -m pip install nope   (the package name can differ from the module name)
+✗ Python cannot find the module 'nope'. It is not installed for the Python you are running.
+  Try: python3 -m pip install nope   (the package name can differ from the module name)
 ```
 
 - It works in the `smartsh` shell only. `why` repeats the explanation.
@@ -231,10 +233,10 @@ try:     python3 -m pip install nope   (the package name can differ from the mod
 ### What fix memory keeps
 
 ```text
-smartsh app > npm start
+~/app ❯ npm start
 ...
-explain: The package manager reported an error. Read the first error above.
-Last time npm start failed here, this fixed it: npm install
+✗ The package manager reported an error. Read the first error above.
+  npm install fixed this here 2 times
 ```
 
 - `fixes.json` holds the folder, the command that failed and the commands that ran before it worked again, as
@@ -245,7 +247,7 @@ Last time npm start failed here, this fixed it: npm install
   `smartsh set fix_memory_in_terminal_enabled on`, then open a new terminal. Your shell then keeps failed commands
   in memory, and starts smartsh in the background only when one of them is run again after something else.
   Lines that your shell keeps out of its history, such as those starting with a space, are ignored.
-- After one success it says "this may help", after two or more "this fixed it". A fix that stops helping is dropped.
+- After one success it says "this may help", after two or more how often it fixed it. A fix that stops helping is dropped.
 - Commands that only look at things (`ls`, `cat`, `git status`) and editors do not count as a fix.
 - It never runs the fix for you. `smartsh fixes` lists them.
 - Turn it off with `smartsh set fix_memory_enabled off`.
@@ -253,7 +255,7 @@ Last time npm start failed here, this fixed it: npm install
 ### What is checked before running
 
 ```text
-smartsh app > npm run dev
+~/app ❯ npm run dev
 Heads up: node_modules is missing, so npm run dev will likely fail. Install first: npm install
 ```
 
@@ -266,33 +268,43 @@ Heads up: node_modules is missing, so npm run dev will likely fail. Install firs
 The command still runs. Each warning is shown once per folder until you leave the shell. Turn it off with
 `smartsh set project_checks_enabled off`.
 
-### The home screen
+### The search
 
-Press `Ctrl+K` at the end of the line in the `smartsh` shell, or run `smartsh home`.
+```text
+~/work/shop ❯ dock
+▌ docker compose up -d         6 times here
+  docker compose logs -f web   2 times here
+  docker ps                    14 times
+  1 of 19    Enter take it    Tab explain    Esc close
+```
 
-- **Search.** Past commands, this project's commands, `how` recipes, themes and settings, all in one list. `Enter`
-  puts the command on the prompt (in your normal terminal it prints it). Nothing runs from this screen. On a setting or
-  a theme, `Enter` changes it.
-- **Last failure.** What it means, and what fixed it before. This project: missing packages, a missing `.env`, a port
-  that is taken, files that are not committed.
-- **Themes.** `Ctrl+T` on the screen, or `smartsh theme glass`, `neon`, `light` or `plain`. The first three need a
-  terminal with 24-bit colour. Without it, over ssh, or with `NO_COLOR` set, the plain look is used.
-- The lights stop moving 8 seconds after the last key. `smartsh set home_motion_enabled off` keeps them still.
-- In the middle of a line `Ctrl+K` still deletes to the end. `smartsh set home_enabled off` gives you that everywhere.
+- `Ctrl+K` at the end of the line in the `smartsh` shell opens it, `smartsh search` does so anywhere. In the middle of
+  a line `Ctrl+K` still deletes to the end.
+- `Enter` puts the command on the prompt. Nothing is run from the list. In your normal terminal it is printed.
+- `Tab` shows what the selected command does, with its flags, when you last ran it and how long it takes. It stays that
+  way until you press `Tab` again.
+- This folder comes first, then saved commands, other folders and recipes.
+- Turn it off with `smartsh set search_enabled off`.
+
+### The look
+
+While the `smartsh` shell is open it uses warm dark colours, and gives your terminal its own colours back when you
+leave. This works in GNOME Terminal, kitty, Ghostty, Konsole, Alacritty, WezTerm, iTerm2 and VS Code. Elsewhere, in tmux, or
+with `NO_COLOR` set, your own colours are used. `smartsh theme terminal` always uses your own.
 
 ### Searching past commands
 
 ```text
-smartsh app > smartsh history docker
-search: docker
-> docker compose up -d  here 6x
-  docker compose logs -f web  here 2x
-  docker system prune  1x
-3 in all folders, this one first.  Enter: take it  Tab: this folder/all  Esc: cancel
+~/app ❯ smartsh history docker
+~/app ❯ docker
+▌ docker compose up -d         6 times here
+  docker compose logs -f web   2 times here
+  docker system prune          1 time
+  1 of 3    Enter take it    Tab explain    Ctrl+F this folder    Esc close
 ```
 
 - Type to narrow the list. Every word has to be in the command, in any order.
-- `Tab` switches between this folder and all folders. The latest commands are on top.
+- `Ctrl+F` switches between this folder and all folders. The latest commands are on top.
 - In the `smartsh` shell, `Enter` puts the command on the prompt, so you can edit it before you run it.
 - In your normal terminal the chosen command is printed. The list holds what worked in the `smartsh` shell, because
   only that shell records commands.
@@ -357,9 +369,10 @@ on/off. Run `smartsh reload` inside the shell after editing it.
 | `notice_seconds` | How long is long (20) |
 | `saved_commands_enabled` | `save NAME COMMAND` and `@NAME` |
 | `secret_check_enabled` | Looking for passwords and keys before `git commit` |
-| `home_enabled` | The home screen, and Ctrl+K in the `smartsh` shell |
-| `home_motion_enabled` | Moving lights on the home screen |
-| `theme` | The look of the home screen: `glass`, `neon`, `light` or `plain`. Change it with `smartsh theme` |
+| `search_enabled` | The search with Ctrl+K and `smartsh search` |
+| `search_details_enabled` | The explanation beside the search. `Tab` changes it |
+| `menu_while_typing_enabled` | The menu of suggestions opens by itself while you type. Off by default: `Tab` opens it |
+| `theme` | `warm`, or `terminal` for your terminal's own colours. Change it with `smartsh theme` |
 | `history_search_enabled` | The search in `smartsh history` |
 | `damage_preview_enabled` | How much a risky `rm` or `git clean` would delete |
 | `undo_enabled`, `trash_days` | Undo for `rm`, `mv` and `cp`, and how long deleted files are kept |

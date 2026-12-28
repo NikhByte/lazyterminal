@@ -194,11 +194,11 @@ class FixInTheShellTests(FixCase):
         run, broke = "sh -c 'test -e made'", "rm -f made"
         shell = self.shell(undo_enabled=False)  # rm for real, without the trash of whoever runs the tests
         self.assertIn("nothing to explain", self.type(shell, "why"))
-        self.assertNotIn("Last time", self.type(shell, run, "touch made", run))
+        self.assertNotIn("may help", self.type(shell, run, "touch made", run))
         text = self.type(shell, broke, run)
-        self.assertIn(f"Last time {run} failed here, this may help: touch made", text)
-        self.assertIn("this may help: touch made", self.type(shell, "why"))
-        self.assertIn("this fixed it: touch made", self.type(self.shell(undo_enabled=False), run, "touch made", run, broke, run))
+        self.assertIn("  This may help: touch made\n", text)
+        self.assertIn("This may help: touch made", self.type(shell, "why"))
+        self.assertIn("  touch made fixed this here 2 times\n", self.type(self.shell(undo_enabled=False), run, "touch made", run, broke, run))
 
     def test_switched_off(self) -> None:
         self.addCleanup(os.chdir, os.getcwd())

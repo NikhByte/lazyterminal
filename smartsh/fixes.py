@@ -162,10 +162,10 @@ def _best(known: dict) -> tuple[str, dict] | None:
     return max(good, key=lambda item: (int(item[1]["worked"]), float(item[1].get("last", 0))), default=None)
 
 
-def best_fix(line: str, folder: str, denylist: list[str], path: Path | None = None) -> str:
-    """Only the command that helped before, or nothing."""
+def best_fix(line: str, folder: str, denylist: list[str], path: Path | None = None) -> tuple[str, int]:
+    """The command that helped before and how often, or ("", 0)."""
     found = _best(_folders(read_json(path or FIXES_PATH)).get(folder, {}).get(line.strip(), {}))
-    return found[0] if found and not is_sensitive_command(f"{line} {found[0]}", denylist) else ""
+    return (found[0], int(found[1]["worked"])) if found and not is_sensitive_command(f"{line} {found[0]}", denylist) else ("", 0)
 
 
 def suggestion(line: str, folder: str, denylist: list[str], path: Path | None = None) -> list[str]:

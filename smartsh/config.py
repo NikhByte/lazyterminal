@@ -12,6 +12,9 @@ CONFIG_DIR = Path.home() / ".config" / "smartsh"
 CONFIG_PATH = CONFIG_DIR / "config.json"
 
 
+_GONE = {"home_enabled", "home_motion_enabled"}  # settings of a screen that no longer exists
+
+
 def default_config() -> dict:
     return {
         "autocorrect_enabled": True,
@@ -30,9 +33,10 @@ def default_config() -> dict:
         "notice_seconds": 20,
         "secret_check_enabled": True,
         "saved_commands_enabled": True,
-        "home_enabled": True,
-        "home_motion_enabled": True,
-        "theme": "glass",
+        "search_enabled": True,
+        "search_details_enabled": False,
+        "menu_while_typing_enabled": False,
+        "theme": "warm",
         "undo_enabled": True,
         "trash_days": 30,
         "typo_map": DEFAULT_TYPO_MAP,
@@ -50,7 +54,10 @@ def default_config() -> dict:
 def _merge_with_defaults(cfg: dict) -> dict:
     merged = deepcopy(default_config())
     for key, value in cfg.items():
-        merged[key] = value
+        if key not in _GONE:
+            merged[key] = value
+    if merged["theme"] not in {"warm", "terminal"}:
+        merged["theme"] = "warm"
 
     default_typos = deepcopy(default_config()["typo_map"])
     loaded_typos = cfg.get("typo_map", {})

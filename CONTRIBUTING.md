@@ -28,7 +28,7 @@ All tests should pass before and after your change. CI runs them on Python 3.10 
 | `smartsh/safety.py` | Which commands ask first, and why |
 | `smartsh/private.py` | Passwords and keys in a command, which are never stored |
 | `smartsh/checks.py` | Warnings before a project command that will likely fail |
-| `smartsh/home.py`, `smartsh/glass.py` | The home screen; drawing glass panels, and the themes |
+| `smartsh/search.py`, `smartsh/look.py` | The search under the prompt and its explanation; colours |
 | `smartsh/notice.py` | Telling when a long command has finished |
 | `smartsh/leaks.py`, `smartsh/saved.py` | The check for secrets before a commit; saved commands with blanks |
 | `smartsh/year.py` | `smartsh year`, the card and the picture |

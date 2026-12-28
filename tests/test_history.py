@@ -25,7 +25,7 @@ try:
 except ModuleNotFoundError:
     shell_mod = None
 
-UP, DOWN, TAB, ENTER, ESC, CTRL_C = "\x1b[A", "\x1b[B", "\t", "\r", "\x1b", "\x03"
+UP, DOWN, HERE, ENTER, ESC, CTRL_C = "\x1b[A", "\x1b[B", "\x06", "\r", "\x1b", "\x03"
 
 
 class HistoryCase(unittest.TestCase):
@@ -122,8 +122,8 @@ class HistoryKeysTests(HistoryCase):
             (DOWN * 9 + UP + ENTER, "", "docker build ."),
             ("build" + ENTER, "", "docker build ."),
             (ENTER, "push", "git push"),
-            (DOWN * 9 + TAB + DOWN * 9 + ENTER, "", "npm test"),  # only this folder
-            (TAB + TAB + DOWN * 9 + ENTER, "", "git push"),  # and all again
+            (DOWN * 9 + HERE + DOWN * 9 + ENTER, "", "npm test"),  # only this folder
+            (HERE + HERE + DOWN * 9 + ENTER, "", "git push"),  # and all again
             (CTRL_C, "", None),
             (ESC, "", None),
             ("zzz" + ENTER + CTRL_C, "", None),  # Enter does nothing when nothing is found

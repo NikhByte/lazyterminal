@@ -16,7 +16,6 @@ from .notice import human_time
 from .personalization import LEARNING_PATH, NOT_SUGGESTED, extract_base_command, is_sensitive_command
 from .storage import read_json
 
-ROWS = 10
 EMPTY = "No commands yet. Commands that work in the smartsh shell show up here."
 OFF = "History search is off. Turn it on with: smartsh set history_search_enabled on"
 
@@ -31,8 +30,9 @@ class Past:
 
     @property
     def used(self) -> str:
-        times = f"here {self.here}x" if self.here else f"{self.count}x"
-        return f"{times}, {human_time(self.seconds)}" if self.seconds >= 5 else times
+        number = self.here or self.count
+        times = f"{number} time{'' if number == 1 else 's'}{' here' if self.here else ''}"
+        return f"{times}, takes {human_time(self.seconds)}" if self.seconds >= 5 else times
 
 
 def _number(value: object) -> int:
@@ -66,86 +66,11 @@ def matching(past: list[Past], query: str, only_here: bool = False) -> list[Past
     return [p for p in past if (p.here or not only_here) and all(w in p.command.lower() for w in words)]
 
 
-def search(past: list[Past], query: str = "", input=None, output=None) -> str | None:
-    """Open the list. Returns the chosen command, or None when it was cancelled."""
-    from prompt_toolkit.application import Application
-    from prompt_toolkit.buffer import Buffer
-    from prompt_toolkit.document import Document
-    from prompt_toolkit.key_binding import KeyBindings
-    from prompt_toolkit.layout import BufferControl, FormattedTextControl, HSplit, Layout, VSplit, Window
+def search(past: list[Past], query: str = "", input=None, output=None, cfg: dict | None = None) -> str | None:
+    """The same list as Ctrl+K, with past commands only. Returns the chosen one, or None when it was closed."""
+    from .search import Finder, open_search
 
-    selected, only_here = 0, False
-    found = matching(past, query)
-
-    def refresh(_=None) -> None:
-        nonlocal found, selected
-        found, selected = matching(past, typed.text, only_here), 0
-
-    typed = Buffer(document=Document(query), multiline=False, on_text_changed=refresh)
-
-    def rows() -> list[tuple[str, str]]:
-        if not found:
-            return [("ansibrightblack", "  nothing found")]
-        first = max(0, selected - ROWS + 1)
-        text = []
-        for n, p in enumerate(found[first : first + ROWS], start=first):
-            command = " ".join(p.command.splitlines())
-            text.append(("reverse" if n == selected else "", f"{'>' if n == selected else ' '} {command}"))
-            text.append(("ansibrightblack", f"  {p.used}\n"))
-        return text
-
-    def footer() -> list[tuple[str, str]]:
-        where = "this folder" if only_here else "all folders, this one first"
-        return [("ansibrightblack", f"{len(found)} in {where}.  Enter: take it  Tab: this folder/all  Esc: cancel")]
-
-    kb = KeyBindings()
-
-    def move(step: int):
-        def handler(event) -> None:
-            nonlocal selected
-            selected = max(0, min(len(found) - 1, selected + step))
-
-        return handler
-
-    for keys, step in ((("up", "c-p"), -1), (("down", "c-n"), 1), (("pageup",), -ROWS), (("pagedown",), ROWS)):
-        for key in keys:
-            kb.add(key)(move(step))
-
-    @kb.add("tab")
-    def _(event) -> None:
-        nonlocal only_here
-        only_here = not only_here
-        refresh()
-
-    @kb.add("enter")
-    def _(event) -> None:
-        if found:
-            event.app.exit(result=found[selected].command)
-
-    @kb.add("escape", eager=True)
-    @kb.add("c-c")
-    @kb.add("c-g")
-    def _(event) -> None:
-        event.app.exit(result=None)
-
-    label = "search: "
-    app: Application = Application(
-        layout=Layout(
-            HSplit(
-                [
-                    VSplit([Window(FormattedTextControl(label), width=len(label)), Window(BufferControl(typed))], height=1),
-                    Window(FormattedTextControl(rows), height=lambda: max(1, min(ROWS, len(found)))),
-                    Window(FormattedTextControl(footer), height=1),
-                ]
-            )
-        ),
-        key_bindings=kb,
-        erase_when_done=True,
-        input=input,
-        output=output,
-    )
-    app.ttimeoutlen = 0.05  # Esc closes it right away
-    return app.run()
+    return open_search(Finder(os.getcwd(), cfg if cfg is not None else ensure_config(), past, only_past=True), query, input, output)
 
 
 def history_main(args: list[str]) -> int:
@@ -169,7 +94,7 @@ def history_main(args: list[str]) -> int:
     from prompt_toolkit.output import create_output
 
     # drawn on stderr when stdout is captured, so that $(smartsh history) works
-    chosen = search(past, query, output=create_output(stdout=screen))
+    chosen = search(past, query, output=create_output(stdout=screen), cfg=cfg)
     if chosen is None:
         return 130
     print(chosen)

@@ -99,6 +99,9 @@ FLAGS: dict[str, dict[str, str]] = {
     "docker exec": {"i": "keep input open", "t": "give it a terminal"},
     "docker ps": {"a": "stopped ones too", "q": "ids only"},
     "docker compose": {"f": "which compose file"},
+    "docker compose up": {"d": "run in the background", "build": "build the images first"},
+    "docker compose down": {"v": "delete the volumes too"},
+    "docker compose logs": {"f": "keep showing new lines"},
     "npm install": {"g": "for the whole system", "D": "for development only", "save-dev": "for development only"},
 }
 FLAGS["egrep"] = FLAGS["grep"]
@@ -128,6 +131,8 @@ def word_meanings(word: str, table: dict[str, str]) -> list[tuple[str, str]]:
 def table_for(words: list[str]) -> tuple[dict[str, str] | None, list[str]]:
     """The flag table for `tool` or `tool subcommand`, and the words after it."""
     tool, args = words[0], words[1:]
+    if " ".join(words[:3]) in FLAGS:
+        return FLAGS[" ".join(words[:3])], words[3:]
     if args and f"{tool} {args[0]}" in FLAGS:
         return FLAGS[f"{tool} {args[0]}"], args[1:]
     return FLAGS.get(tool), args

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import html
 import os
 import shlex
 import shutil
@@ -14,22 +13,21 @@ from typing import Callable
 
 from prompt_toolkit import PromptSession, prompt
 from prompt_toolkit.application import get_app
-from prompt_toolkit.auto_suggest import AutoSuggestFromHistory
+from prompt_toolkit.auto_suggest import AutoSuggest, AutoSuggestFromHistory, Suggestion
 from prompt_toolkit.completion import Completer, Completion, PathCompleter
 from prompt_toolkit.filters import Condition
-from prompt_toolkit.formatted_text import HTML
 from prompt_toolkit.history import FileHistory
 from prompt_toolkit.key_binding import KeyBindings
 from prompt_toolkit.shortcuts import confirm
 
 from .autocorrect import is_guess, maybe_autocorrect
-from .checks import find_warnings
+from .checks import find_warnings, health
 from .config import CONFIG_PATH, ensure_config, load_config
 from .errors import explain_error_output
 from .explain import explain_failure
 from .preview import preview
 from .project import ProjectCache
-from . import dirs, fixes, history, home, howto, leaks, moves, notice, runner, saved, stats, trash
+from . import dirs, fixes, history, howto, leaks, look, moves, notice, runner, saved, search, stats, trash
 from .defaults import BUILTINS, COMMAND_HINTS, EVERYDAY
 from .flags import MAX_LENGTH, explain_flags
 from .personalization import (
@@ -46,9 +44,9 @@ HISTORY_PATH = Path.home() / ".local" / "share" / "smartsh" / "history"
 WELCOME_MARKER = HISTORY_PATH.parent / "welcome_shown"
 
 WELCOME = """Welcome to smartsh. Three things to know:
-  - Type 'help' to see the built-ins.
-  - Press Tab for suggestions, or Ctrl+K for the home screen and a search for everything.
-  - Type 'exit' to leave."""
+  - Ctrl+K searches your commands and recipes.
+  - After an error, press the right arrow to take the fix that waits in grey.
+  - Type 'help' for the rest, and 'exit' to leave."""
 
 
 class PrivateHistory(FileHistory):
@@ -80,14 +78,29 @@ class SmartCompleter(Completer):
             )
 
 
+class Suggest(AutoSuggest):
+    """Grey text after the cursor: the fix that waits after a failure, otherwise a line from the history."""
+
+    def __init__(self, shell: "SmartShell") -> None:
+        self.shell, self.past = shell, AutoSuggestFromHistory()
+
+    def get_suggestion(self, buffer, document) -> Suggestion | None:
+        waiting = self.shell.waiting
+        if waiting and waiting.startswith(document.text) and waiting != document.text:
+            return Suggestion(waiting[len(document.text):])
+        return self.past.get_suggestion(buffer, document)
+
+
 class SmartShell:
     def __init__(self, overrides: dict | None = None) -> None:
         self.overrides = dict(overrides or {})
         self.fix_tracker = fixes.FixTracker()
         self.shown_warnings: set[tuple[str, str]] = set()  # folder and kind, once per session
         self.next_line = ""  # put on the next prompt, for editing
+        self.waiting = ""  # a fix, shown as grey text on the next prompt
+        self.theme = look.TERMINAL
         self.last_success = ""  # for `save NAME`
-        self.home_query: str | None = None  # Ctrl+K was pressed, with this on the line
+        self.search_query: str | None = None  # Ctrl+K was pressed, with this on the line
         # for `why`: line, exit code, folder, and the error text when that is switched on (never written to disk)
         self.last_failure: tuple[str, int, str, str] | None = None
         self.open_failure: tuple[str, int, str, str] | None = None  # the latest one that did not work since
@@ -105,10 +118,10 @@ class SmartShell:
         self._folder_sources: dict[str, str] = {}
         self.session = PromptSession(
             history=PrivateHistory(str(HISTORY_PATH), self._is_sensitive),
-            auto_suggest=AutoSuggestFromHistory(),
+            auto_suggest=Suggest(self),
             completer=SmartCompleter(self),
-            complete_while_typing=True,
-            reserve_space_for_menu=10,
+            complete_while_typing=Condition(lambda: self.cfg.get("menu_while_typing_enabled", False)),
+            reserve_space_for_menu=8,
             key_bindings=self._key_bindings(),
         )
 
@@ -122,11 +135,11 @@ class SmartShell:
         # elsewhere on the line Ctrl+K deletes to the end, as in every shell
         @Condition
         def at_the_end() -> bool:
-            return self.cfg.get("home_enabled", True) and get_app().current_buffer.document.is_cursor_at_the_end
+            return self.cfg.get("search_enabled", True) and get_app().current_buffer.document.is_cursor_at_the_end
 
         @kb.add("c-k", filter=at_the_end)
         def _(event) -> None:
-            self.home_query = event.app.current_buffer.text
+            self.search_query = event.app.current_buffer.text
             event.app.erase_when_done = True
             event.app.exit(result="")
 
@@ -217,6 +230,9 @@ class SmartShell:
         return (first + rest)[: max(top_n, min(len(first), 20))]
 
     def _describe_folder(self) -> None:
+        for fine, text in health(os.getcwd()):
+            mark = look.paint("ok", "good", self.theme) if fine else look.paint(f"{look.cross()} ", "bad", self.theme)
+            print(f"  {mark}  {text}")
         ctx = self.project_cache.get(str(Path.cwd()))
         if not self.cfg.get("folder_suggestions_enabled", True):
             print("Folder suggestions are off (folder_suggestions_enabled in the config).")
@@ -230,18 +246,16 @@ class SmartShell:
         for cmd, src in ctx.commands.items():
             print(f"  {cmd:<{width}}  from {src}")
 
-    def _prompt(self) -> HTML:
-        cwd = html.escape(Path.cwd().name)
-        return HTML(f"<ansicyan>smartsh</ansicyan> <ansigreen>{cwd}</ansigreen> > ")
+    def _prompt(self) -> list[tuple[str, str]]:
+        return [("class:accent", look.short_folder(os.getcwd())), ("", f" {look.arrow()} ")]
 
-    def _right_prompt(self) -> HTML:
+    def _right_prompt(self) -> list[tuple[str, str]]:
         if not self.cfg.get("command_explain_enabled", True):
-            return HTML("")
-
-        hint = self._short_command_explanation(self.session.default_buffer.text)
-        if not hint:
-            return HTML("")
-        return HTML(f"<ansibrightblack>{html.escape(hint, quote=False)}</ansibrightblack>")
+            return []
+        typed = self.session.default_buffer.text
+        if not typed:
+            return [("class:dim", "→ take it" if self.waiting else "")]
+        return [("class:dim", self._short_command_explanation(typed))]
 
     def _short_command_explanation(self, line: str) -> str:
         stripped = line.strip()
@@ -265,7 +279,7 @@ class SmartShell:
         if usual >= 5:
             return f"usually takes {notice.human_time(usual)}"
         # prompt_toolkit hides a hint that would touch the typed text, so fit it into what is left
-        room = shutil.get_terminal_size().columns - len(f"smartsh {Path.cwd().name} > ") - len(line) - 3
+        room = shutil.get_terminal_size().columns - len(f"{look.short_folder(os.getcwd())} > ") - len(line) - 3
         flags = explain_flags(stripped, min(room, MAX_LENGTH))
         if flags:
             return flags
@@ -275,6 +289,8 @@ class SmartShell:
             return "find a command in plain words"
         if first == "j":
             return "jump to a folder you use"
+        if " ".join(parts[:3]) in COMMAND_HINTS:
+            return COMMAND_HINTS[" ".join(parts[:3])]
         if pair in COMMAND_HINTS:
             return COMMAND_HINTS[pair]
         if first in COMMAND_HINTS:
@@ -350,8 +366,8 @@ class SmartShell:
         if words[:1] == ["j"]:
             self._jump(words[1:])
             return True
-        if words[:2] == ["smartsh", "home"]:
-            self._home(" ".join(words[2:]))
+        if words[:2] == ["smartsh", "search"]:
+            self._search(" ".join(words[2:]))
             return True
         if words[:2] == ["smartsh", "history"]:
             self._history(" ".join(words[2:]))
@@ -369,6 +385,7 @@ class SmartShell:
                 cli_main(words[1:])
             if words[1] in {"set", "theme"}:  # takes effect right away in this shell
                 self.cfg = {**load_config(), **self.overrides}
+                self._use_theme()
             return True
         if line == "smartsh here":
             self._describe_folder()
@@ -408,24 +425,18 @@ class SmartShell:
         name, _, command = rest[-1].partition(" ") if rest else ("", "", "")
         print(saved.save(name, command or (self.last_success if name else ""), self._denylist()))
 
-    def _home(self, query: str = "", typed: str = "") -> None:
+    def _search(self, query: str = "", typed: str = "") -> None:
         """`typed` was on the prompt when Ctrl+K was pressed, and returns there when nothing is chosen."""
-        if not self.cfg.get("home_enabled", True):
-            print(home.OFF)
+        if not self.cfg.get("search_enabled", True):
+            print(search.OFF)
             return
-        if home.too_small():
-            self._history(query)
-            self.next_line = self.next_line or typed
-            return
-        failure = None
-        if self.open_failure:
-            line, code, folder, _ = self.open_failure
-            meaning, advice = self._meaning(self.open_failure)
-            fix = fixes.best_fix(line, folder, self._denylist()) if self.cfg.get("fix_memory_enabled", True) else ""
-            failure = home.Failure(line, code, meaning, advice, fix)
-        data = home.Home(os.getcwd(), dict(self.cfg), failure, self.learning_store.data_path)
-        self.next_line = home.open_home(data, query) or typed
-        self.cfg = {**load_config(), **self.overrides}  # a setting may have changed
+        fix = None
+        if self.open_failure and self.cfg.get("fix_memory_enabled", True):
+            line, _, folder, _ = self.open_failure
+            known = fixes.best_fix(line, folder, self._denylist())[0]
+            fix = (line, known) if known and folder == os.getcwd() else None
+        past = history.load(os.getcwd(), self._denylist(), self.learning_store.data_path)
+        self.next_line = search.open_search(search.Finder(os.getcwd(), self.cfg, past, fix), query) or typed
 
     def _history(self, query: str) -> None:
         if not self.cfg.get("history_search_enabled", True):
@@ -433,7 +444,7 @@ class SmartShell:
             return
         past = history.load(os.getcwd(), self._denylist(), self.learning_store.data_path)
         if past:
-            self.next_line = history.search(past, query) or ""
+            self.next_line = history.search(past, query, cfg=self.cfg) or ""
         else:
             print(history.EMPTY)
 
@@ -461,12 +472,29 @@ class SmartShell:
             return
         line, _, folder, _ = self.last_failure
         meaning, advice = self._meaning(self.last_failure)
-        print(f"explain: {meaning}")
-        if advice:
-            print(f"try:     {advice}")
-        if self.cfg.get("fix_memory_enabled", True):
-            for text in fixes.suggestion(line, folder, self._denylist()):
-                print(text)
+        print()
+        print(f"{look.paint(look.cross(), 'bad', self.theme)} {meaning}")
+        meant = meaning.partition("Did you mean: ")[2]
+        fix, worked = fixes.best_fix(line, folder, self._denylist()) if self.cfg.get("fix_memory_enabled", True) else ("", 0)
+        if advice and worked < 2:  # what worked here before beats general advice
+            print(look.paint(f"  Try: {advice}", "dim", self.theme))
+        if fix:
+            print(look.paint(f"  {fix} fixed this here {worked} times" if worked > 1 else f"  This may help: {fix}", "dim", self.theme))
+            reason = risk_reason(fix)
+            if reason:
+                print(f"  Careful with that one: {reason}.")
+        self.waiting = "" if "\n" in fix else fix or meant  # on the next prompt, never run by itself
+        print()
+
+    def _use_theme(self) -> None:
+        """Also after `smartsh theme`. The terminal gets its own colours back in run()."""
+        theme = look.pick(self.cfg.get("theme"))
+        if theme != self.theme:
+            look.undress(self.theme)
+            look.dress(theme)
+        self.theme = theme
+        self.session.style = look.style(theme)
+        self.session.color_depth = look.depth(theme)
 
     def _why(self) -> None:
         if self.last_failure:
@@ -652,7 +680,7 @@ class SmartShell:
 
     def _show_banner(self) -> None:
         if WELCOME_MARKER.exists():
-            print("smartsh: Ctrl+K opens the home screen, Ctrl+Space the command menu. Type 'help' for built-ins.")
+            print("smartsh: Ctrl+K searches, Tab suggests, help lists the rest.")
             return
         print(WELCOME)
         try:
@@ -662,18 +690,32 @@ class SmartShell:
             pass
 
     def run(self) -> int:
+        self._use_theme()
+        try:
+            return self._loop()
+        finally:
+            look.undress(self.theme)
+            self.theme = look.TERMINAL
+
+    def _show_waiting(self) -> None:
+        if self.waiting:
+            self.session.default_buffer.suggestion = Suggestion(self.waiting)
+
+    def _loop(self) -> int:
         self._show_banner()
         while True:
             try:
                 ready, self.next_line = self.next_line, ""
                 line = self.session.prompt(
-                    self._prompt(), rprompt=lambda: self._right_prompt(), default=ready
+                    self._prompt(), rprompt=lambda: self._right_prompt(), default=ready,
+                    pre_run=None if ready else self._show_waiting,
                 ).strip()
-                if self.home_query is not None:
-                    typed, self.home_query = self.home_query, None
+                if self.search_query is not None:
+                    typed, self.search_query = self.search_query, None
                     self.session.app.erase_when_done = False
-                    self._home(typed.strip(), typed)
+                    self._search(typed.strip(), typed)
                     continue
+                self.waiting = ""
             except KeyboardInterrupt:
                 print("Use 'exit' to quit.")
                 continue
