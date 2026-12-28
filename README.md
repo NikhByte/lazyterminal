@@ -113,6 +113,8 @@ beyond typos.
 - **Tab menu.** In the `smartsh` shell, Tab lists the commands that continue what you typed, with what each one does.
 - **Flag hints.** Typing `tar -xzvf` shows "x = unpack, z = gzip (.gz), v = show each file, f = archive name next"
   on the right. In your normal terminal, `smartsh explain tar -xzvf` lists them.
+- **Your year.** `smartsh year` shows your year on one card, and `smartsh year card.svg` writes a picture to share.
+  It has numbers and names of commands only: no arguments, folders or files.
 - **Your week.** `smartsh stats` counts typos fixed, failures explained and risky commands not run.
 - **A second look at risky commands.** `rm -rf` on wide targets (a path from `/` or `~`, or `*`), any `sudo rm`, `mkfs`, `dd`, `shutdown`,
   `git push --force`, `git reset --hard`, `git clean -f`, `git checkout .`, `git restore .`, `git stash drop`,
@@ -197,7 +199,7 @@ the command, its first word, when it was last used, how often per directory and 
 before it. Commands that match the denylist patterns are never stored.
 
 More files sit beside it. `dirs.json` counts the folders you visit, for `j`. `stats.json` counts fixes
-and failures for 90 days, by command name only (`npm test`), never with arguments.
+and failures for a year, by command name only (`npm test`), never with arguments.
 
 ```text
 smartsh learning status   show what is stored

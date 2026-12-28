@@ -356,7 +356,7 @@ class SmartShell:
         if words[:2] == ["smartsh", "history"]:
             self._history(" ".join(words[2:]))
             return True
-        if words[:1] == ["smartsh"] and words[1:2] and words[1] in {"dirs", "stats", "explain", "doctor", "set", "undo", "trash", "fixes", "theme", "saved"}:
+        if words[:1] == ["smartsh"] and words[1:2] and words[1] in {"dirs", "stats", "explain", "doctor", "set", "undo", "trash", "fixes", "theme", "saved", "year"}:
             from .cli import main as cli_main
 
             rest = line.split(None, 2)[2:]

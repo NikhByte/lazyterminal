@@ -142,6 +142,7 @@ BUILTINS = {
     "smartsh history": "Search the commands that worked before",
     "smartsh fixes": "List what fixed failed commands before",
     "smartsh stats": "What smartsh did for you this week",
+    "smartsh year": "Your year on one card; add a file name to get a picture: smartsh year card.svg",
     "smartsh explain": "Explain an exit code or an error message",
     "smartsh doctor": "Check the installation",
     "smartsh set": "List the on/off settings, or change one",

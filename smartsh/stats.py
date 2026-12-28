@@ -15,7 +15,7 @@ from .storage import DATA_DIR, read_json, update_json
 from .subcommands import SUBCOMMANDS
 
 STATS_PATH = DATA_DIR / "stats.json"
-KEEP_DAYS = 90
+KEEP_DAYS = 366  # a year, for smartsh year
 
 
 def command_label(line: str) -> str:
@@ -68,6 +68,12 @@ def totals(days: int = 7, path: Path | None = None) -> dict[str, Counter]:
                 if isinstance(kinds.get(kind), dict):
                     counter.update(kinds[kind])
     return result
+
+
+def active_days(path: Path | None = None) -> list[str]:
+    """The days on which anything was counted."""
+    stored = read_json(path or STATS_PATH).get("days")
+    return [day for day, kinds in stored.items() if kinds] if isinstance(stored, dict) else []
 
 
 def by_day(days: int = 7, path: Path | None = None) -> list[tuple[str, int]]:

@@ -28,6 +28,7 @@ USAGE = """usage: smartsh [--no-explain] [--help] [--version] [command]
   history [WORDS]       search the commands that worked in the smartsh shell, and print the one you pick
   fixes [reset]         list what fixed failed commands in your folders, or forget it
   stats [DAYS]          what smartsh did for you this week; stats reset forgets it
+  year [FILE.svg]       your year on one card, or as a picture to share
   set [NAME on|off]     list the on/off settings, or change one: smartsh set confirm_guesses off
   --version             print the version
 """
@@ -77,6 +78,10 @@ def main(argv: list[str] | None = None) -> int:
         from .dirs import dirs_main
 
         return dirs_main(args[1:])
+    if args[0] == "year":
+        from .year import year_main
+
+        return year_main(args[1:])
     if args[0] == "save":
         from .saved import save_main
 
