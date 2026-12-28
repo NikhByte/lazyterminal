@@ -264,8 +264,12 @@ class SmartShell:
         for cmd, src in ctx.commands.items():
             print(f"  {cmd:<{width}}  from {src}")
 
+    @staticmethod
+    def _folder() -> str:
+        return look.short_folder(os.getcwd(), shutil.get_terminal_size().columns)
+
     def _prompt(self) -> list[tuple[str, str]]:
-        return [("class:accent", look.short_folder(os.getcwd())), ("", f" {look.arrow()} ")]
+        return [("class:accent", self._folder()), ("", f" {look.arrow()} ")]
 
     def _right_prompt(self) -> list[tuple[str, str]]:
         if not self.cfg.get("command_explain_enabled", True):
@@ -297,7 +301,7 @@ class SmartShell:
         if usual >= 5:
             return f"usually takes {notice.human_time(usual)}"
         # prompt_toolkit hides a hint that would touch the typed text, so fit it into what is left
-        room = shutil.get_terminal_size().columns - len(f"{look.short_folder(os.getcwd())} > ") - len(line) - 3
+        room = shutil.get_terminal_size().columns - len(f"{self._folder()} > ") - len(line) - 3
         flags = explain_flags(stripped, min(room, MAX_LENGTH))
         if flags:
             return flags
@@ -731,7 +735,7 @@ class SmartShell:
     def _make_room(self, _=None) -> None:
         """The moment a line gets so long that the screen would scroll, the header goes away."""
         buffer = self.session.default_buffer
-        line = f"{look.short_folder(os.getcwd())} > {buffer.text}{buffer.suggestion.text if buffer.suggestion else ''}"
+        line = f"{self._folder()} > {buffer.text}{buffer.suggestion.text if buffer.suggestion else ''}"
         if "\n" in line or get_cwidth(line) >= shutil.get_terminal_size().columns * header.SPARE:
             self.header.hide()
 

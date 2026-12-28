@@ -109,6 +109,7 @@ class ScreenTests(SearchCase):
                 heights = set()
                 for query in ("", "docker", "日本", "zzqqxx"):
                     screen = search.Screen(self.finder(("npm start", "npm ci")), query, explained)
+                    screen.finder.folder = "/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/日本語" * (len(query) % 3)
                     for _ in range(4):
                         rows = "".join(t for _, t in screen.draw(*size)).split("\n")
                         self.assertLessEqual(max(map(get_cwidth, rows)), size[0], (size, query, explained))
@@ -193,6 +194,8 @@ class LookTests(SearchCase):
         home = str(Path.home())
         for folder, shown in ((home, "~"), (f"{home}/a/b", "~/a/b"), (f"{home}/a/b/c/d/e", "…/c/d/e"), ("/", "/"), ("/etc", "/etc")):
             self.assertEqual(look.short_folder(folder), shown)
+        self.assertEqual(look.short_folder("/a/" + "x" * 90, 24), "…" + "x" * 11)
+        self.assertNotIn("\n", look.short_folder("/a\nb"))
 
     def test_the_commands_and_old_settings(self) -> None:
         def cli(*args: str) -> tuple[int, str]:

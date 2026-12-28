@@ -94,12 +94,19 @@ def cross() -> str:
     return "✗" if "utf" in (sys.stdout.encoding or "").lower() else "x"
 
 
-def short_folder(folder: str) -> str:
-    """~/work/shop, and only the end of a deep one: …/shop/src/api"""
+def short_folder(folder: str, columns: int = 80) -> str:
+    """~/work/shop, and only the end of a deep one: …/shop/src/api. At most half of the window."""
+    from prompt_toolkit.utils import get_cwidth
+
     home = str(Path.home())
+    folder = "".join(ch if ch.isprintable() else "?" for ch in folder)
     if folder == home:
         return "~"
     if folder.startswith(home + os.sep):
         folder = "~" + folder[len(home):]
     parts = folder.split(os.sep)
-    return folder if len(parts) <= 4 else "…/" + "/".join(parts[-3:])
+    if len(parts) > 4:
+        folder = "…/" + "/".join(parts[-3:])
+    while get_cwidth(folder) > max(8, columns // 2):
+        folder = "…" + folder.lstrip("…")[1:]
+    return folder

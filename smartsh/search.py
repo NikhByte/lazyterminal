@@ -178,7 +178,7 @@ class Screen:
 
     def draw(self, columns: int, lines: int) -> Fragments:
         columns = max(20, columns - 1)
-        prompt = f"{look.short_folder(self.finder.folder)} {look.arrow()} "
+        prompt = f"{look.short_folder(self.finder.folder, columns)} {look.arrow()} "
         shown = self.query
         while get_cwidth(prompt + shown) > columns - 2 and shown:
             shown = shown[1:]
