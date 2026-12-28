@@ -16,6 +16,8 @@ SWITCHES = {
     "fix_memory_in_terminal_enabled": "the same in bash, zsh and fish (in terminals you open from now on)",
     "project_checks_enabled": "warn before a project command that will likely fail",
     "history_search_enabled": "searching past commands with smartsh history",
+    "home_enabled": "the home screen: smartsh home, or Ctrl+K in the smartsh shell",
+    "home_motion_enabled": "moving lights on the home screen",
     "damage_preview_enabled": "say how much a risky rm or git clean would delete",
     "undo_enabled": "keep files deleted with rm, for undo",
     "command_explain_enabled": "show the hint on the right",
@@ -27,6 +29,31 @@ SWITCHES = {
     "learning_enabled": "rank suggestions by what you use",
 }
 VALUES = {"on": True, "off": False}
+
+
+def store(name: str, value: object) -> None:
+    cfg = config.ensure_config()
+    cfg[name] = value
+    config.CONFIG_PATH.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
+
+
+def theme_main(args: list[str]) -> int:
+    from .glass import NAMES, PLAIN, full_colour
+
+    now = config.ensure_config().get("theme")
+    if not args:
+        for name in NAMES:
+            print(f"  {name}{'  (in use)' if name == now else ''}")
+        print("Change it with, for example: smartsh theme neon")
+        return 0
+    if len(args) != 1 or args[0] not in NAMES:
+        print(f"usage: smartsh theme {'|'.join(NAMES)}", file=sys.stderr)
+        return 2
+    store("theme", args[0])
+    print(f"Theme: {args[0]}")
+    if args[0] != PLAIN and not full_colour():
+        print("This terminal does not report 24-bit colour, or this is ssh, so the plain look is used here.")
+    return 0
 
 
 def set_main(args: list[str]) -> int:
@@ -43,7 +70,6 @@ def set_main(args: list[str]) -> int:
             print(f"usage: smartsh set {args[0]} on|off", file=sys.stderr)
         return 2
     name, value = args[0], args[1].lower()
-    cfg[name] = VALUES[value]
-    config.CONFIG_PATH.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
+    store(name, VALUES[value])
     print(f"Turned {value}: {SWITCHES[name]} ({name})")
     return 0

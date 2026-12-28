@@ -146,7 +146,7 @@ class WelcomeTests(unittest.TestCase):
                     obj._show_banner()
                 text = out.getvalue()
         self.assertEqual(text.count("Welcome to smartsh"), 1)
-        self.assertIn("Ctrl-Space opens command menu", text)
+        self.assertIn("Ctrl+K opens the home screen", text)
 
 
 class ExplainTests(unittest.TestCase):

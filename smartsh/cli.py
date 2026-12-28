@@ -21,6 +21,8 @@ USAGE = """usage: smartsh [--no-explain] [--help] [--version] [command]
   undo                  bring back what the last rm in the smartsh shell deleted
   trash [empty]         list what undo can bring back, or delete it for good
   dirs                  list the folders you use most (j NAME jumps to one); dirs reset forgets them
+  home [WORDS]          one screen for the last failure, this project and a search for everything
+  theme [NAME]          the look of the home screen: glass, neon, light or plain
   history [WORDS]       search the commands that worked in the smartsh shell, and print the one you pick
   fixes [reset]         list what fixed failed commands in your folders, or forget it
   stats [DAYS]          what smartsh did for you this week; stats reset forgets it
@@ -73,6 +75,14 @@ def main(argv: list[str] | None = None) -> int:
         from .dirs import dirs_main
 
         return dirs_main(args[1:])
+    if args[0] == "home":
+        from .home import home_main
+
+        return home_main(args[1:])
+    if args[0] == "theme":
+        from .settings import theme_main
+
+        return theme_main(args[1:])
     if args[0] == "history":
         from .history import history_main
 

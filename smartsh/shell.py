@@ -12,8 +12,10 @@ from pathlib import Path
 from typing import Callable
 
 from prompt_toolkit import PromptSession, prompt
+from prompt_toolkit.application import get_app
 from prompt_toolkit.auto_suggest import AutoSuggestFromHistory
 from prompt_toolkit.completion import Completer, Completion, PathCompleter
+from prompt_toolkit.filters import Condition
 from prompt_toolkit.formatted_text import HTML
 from prompt_toolkit.history import FileHistory
 from prompt_toolkit.key_binding import KeyBindings
@@ -26,7 +28,7 @@ from .errors import explain_error_output
 from .explain import explain_failure
 from .preview import preview
 from .project import ProjectCache
-from . import dirs, fixes, history, howto, runner, stats, trash
+from . import dirs, fixes, history, home, howto, runner, stats, trash
 from .defaults import BUILTINS, COMMAND_HINTS, EVERYDAY
 from .flags import MAX_LENGTH, explain_flags
 from .personalization import (
@@ -44,7 +46,7 @@ WELCOME_MARKER = HISTORY_PATH.parent / "welcome_shown"
 
 WELCOME = """Welcome to smartsh. Three things to know:
   - Type 'help' to see the built-ins.
-  - Press Tab or Ctrl+Space for suggestions, then Enter to pick one.
+  - Press Tab for suggestions, or Ctrl+K for the home screen and a search for everything.
   - Type 'exit' to leave."""
 
 
@@ -83,8 +85,10 @@ class SmartShell:
         self.fix_tracker = fixes.FixTracker()
         self.shown_warnings: set[tuple[str, str]] = set()  # folder and kind, once per session
         self.next_line = ""  # put on the next prompt, for editing
+        self.home_query: str | None = None  # Ctrl+K was pressed, with this on the line
         # for `why`: line, exit code, folder, and the error text when that is switched on (never written to disk)
         self.last_failure: tuple[str, int, str, str] | None = None
+        self.open_failure: tuple[str, int, str, str] | None = None  # the latest one that did not work since
         self.previous_folder: str | None = None  # for `cd -`
         self.cfg = {**ensure_config(), **self.overrides}
         HISTORY_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -112,6 +116,17 @@ class SmartShell:
         @kb.add("c-space")
         def _(event) -> None:
             event.app.current_buffer.start_completion(select_first=False)
+
+        # elsewhere on the line Ctrl+K deletes to the end, as in every shell
+        @Condition
+        def at_the_end() -> bool:
+            return self.cfg.get("home_enabled", True) and get_app().current_buffer.document.is_cursor_at_the_end
+
+        @kb.add("c-k", filter=at_the_end)
+        def _(event) -> None:
+            self.home_query = event.app.current_buffer.text
+            event.app.erase_when_done = True
+            event.app.exit(result="")
 
         return kb
 
@@ -315,10 +330,13 @@ class SmartShell:
         if words[:1] == ["j"]:
             self._jump(words[1:])
             return True
+        if words[:2] == ["smartsh", "home"]:
+            self._home(" ".join(words[2:]))
+            return True
         if words[:2] == ["smartsh", "history"]:
             self._history(" ".join(words[2:]))
             return True
-        if words[:1] == ["smartsh"] and words[1:2] and words[1] in {"dirs", "stats", "explain", "doctor", "set", "undo", "trash", "fixes"}:
+        if words[:1] == ["smartsh"] and words[1:2] and words[1] in {"dirs", "stats", "explain", "doctor", "set", "undo", "trash", "fixes", "theme"}:
             from .cli import main as cli_main
 
             rest = line.split(None, 2)[2:]
@@ -329,7 +347,7 @@ class SmartShell:
                 cli_main(parts)
             except ValueError:  # an open quote in a pasted error message
                 cli_main(words[1:])
-            if words[1] == "set":  # takes effect right away in this shell
+            if words[1] in {"set", "theme"}:  # takes effect right away in this shell
                 self.cfg = {**load_config(), **self.overrides}
             return True
         if line == "smartsh here":
@@ -362,6 +380,25 @@ class SmartShell:
             return True
         return False
 
+    def _home(self, query: str = "", typed: str = "") -> None:
+        """`typed` was on the prompt when Ctrl+K was pressed, and returns there when nothing is chosen."""
+        if not self.cfg.get("home_enabled", True):
+            print(home.OFF)
+            return
+        if home.too_small():
+            self._history(query)
+            self.next_line = self.next_line or typed
+            return
+        failure = None
+        if self.open_failure:
+            line, code, folder, _ = self.open_failure
+            meaning, advice = self._meaning(self.open_failure)
+            fix = fixes.best_fix(line, folder, self._denylist()) if self.cfg.get("fix_memory_enabled", True) else ""
+            failure = home.Failure(line, code, meaning, advice, fix)
+        data = home.Home(os.getcwd(), dict(self.cfg), failure, self.learning_store.data_path)
+        self.next_line = home.open_home(data, query) or typed
+        self.cfg = {**load_config(), **self.overrides}  # a setting may have changed
+
     def _history(self, query: str) -> None:
         if not self.cfg.get("history_search_enabled", True):
             print(history.OFF)
@@ -375,20 +412,28 @@ class SmartShell:
     def _finished(self, line: str, code: int, errors: str = "") -> None:
         """After every command: remember it for `why`, and notice when something fixed an earlier failure."""
         self.last_failure = (line, code, os.getcwd(), errors) if code else None
+        if code and code != 130:
+            self.open_failure = self.last_failure
+        elif self.open_failure and self.open_failure[0] == line:
+            self.open_failure = None
         if self.cfg.get("fix_memory_enabled", True):
             self.fix_tracker.ran(line, code, os.getcwd(), self._denylist())
+
+    def _meaning(self, failure: tuple[str, int, str, str]) -> tuple[str, str]:
+        """What a failure means, and what to try when the error text says so."""
+        line, code, folder, errors = failure
+        found = explain_error_output(errors) if 0 < code < 124 else None  # above that, the code itself says it
+        meaning = self._plain_english_error(line, code, folder)
+        return found if found and "Did you mean" not in meaning else (meaning, "")
 
     def _explain_last(self) -> None:
         if not self.last_failure:
             return
-        line, code, folder, errors = self.last_failure
-        found = explain_error_output(errors) if 0 < code < 124 else None  # above that, the code itself says it
-        meaning = self._plain_english_error(line, code, folder)
-        if found and "Did you mean" not in meaning:
-            print(f"explain: {found[0]}")
-            print(f"try:     {found[1]}")
-        else:
-            print(f"explain: {meaning}")
+        line, _, folder, _ = self.last_failure
+        meaning, advice = self._meaning(self.last_failure)
+        print(f"explain: {meaning}")
+        if advice:
+            print(f"try:     {advice}")
         if self.cfg.get("fix_memory_enabled", True):
             for text in fixes.suggestion(line, folder, self._denylist()):
                 print(text)
@@ -572,7 +617,7 @@ class SmartShell:
 
     def _show_banner(self) -> None:
         if WELCOME_MARKER.exists():
-            print("smartsh: Ctrl-Space opens command menu, type 'help' for built-ins.")
+            print("smartsh: Ctrl+K opens the home screen, Ctrl+Space the command menu. Type 'help' for built-ins.")
             return
         print(WELCOME)
         try:
@@ -589,6 +634,11 @@ class SmartShell:
                 line = self.session.prompt(
                     self._prompt(), rprompt=lambda: self._right_prompt(), default=ready
                 ).strip()
+                if self.home_query is not None:
+                    typed, self.home_query = self.home_query, None
+                    self.session.app.erase_when_done = False
+                    self._home(typed.strip(), typed)
+                    continue
             except KeyboardInterrupt:
                 print("Use 'exit' to quit.")
                 continue

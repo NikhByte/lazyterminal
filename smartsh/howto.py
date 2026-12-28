@@ -127,6 +127,18 @@ def find_tasks(question: str, tasks: list[Task] | None = None) -> list[tuple[flo
     return sorted(found, key=lambda item: -item[0])
 
 
+def line_for(task: Task) -> str:
+    """What to type for this task: the command, or when it has blanks the `how` question that asks for them."""
+    if not BLANK.search(task.command):
+        return task.command
+    for ask in task.asks:
+        question = " ".join(ask)
+        found = find_tasks(question)
+        if found and found[0][1].command == task.command:
+            return f"how {question}"
+    return task.command
+
+
 def split_question(words: list[str]) -> tuple[str, str | None]:
     """`how unzip photos.zip` names a file: take it out of the question and use it for the first blank."""
     if len(words) == 2 and words[0].lower() in {"install", "uninstall"} and _SAME.get(words[1].lower()) != "program":

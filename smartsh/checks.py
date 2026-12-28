@@ -148,6 +148,38 @@ def _check_port(port: int) -> str | None:
     return f"port {port} is already in use. To see by what: {look}"
 
 
+def health(folder: str) -> list[tuple[bool, str]]:
+    """(fine, text) for each thing that can be said about the project in this folder, for the home screen."""
+    here, rows = Path(folder), []
+    try:
+        root = _package_root(here)
+        if root:
+            package = _read_package(root)
+            if any(isinstance(package.get(key), dict) and package[key] for key in ("dependencies", "devDependencies")):
+                missing = _check_node_modules(root, package, "") is not None
+                rows.append((not missing, "node_modules missing" if missing else "packages installed"))
+            scripts = package.get("scripts")
+            for name in ("dev", "start"):
+                script = scripts.get(name) if isinstance(scripts, dict) else None
+                port = _known_port(["npm", "run", name], [], script) if isinstance(script, str) else None
+                if port:
+                    used = port_in_use(port)
+                    rows.append((not used, f"port {port} {'already in use' if used else 'is free'}"))
+                    break
+        if (here / ".env").exists():
+            rows.append((True, ".env is there"))
+        elif _check_env(here):
+            rows.append((False, ".env missing"))
+        venv = next((name for name in (".venv", "venv") if (here / name / "bin" / "python").exists()), None)
+        if venv:
+            active = os.environ.get("VIRTUAL_ENV", "")
+            fine = bool(active) and os.path.realpath(active) == os.path.realpath(here / venv)
+            rows.append((fine, f"{venv} {'active' if fine else 'not active'}"))
+    except (OSError, ValueError, RecursionError):
+        pass
+    return rows
+
+
 def _runs_the_project(words: list[str]) -> bool:
     if tuple(words[:2]) in _RUN_PAIRS:
         return words[0] != "docker" or "up" in words

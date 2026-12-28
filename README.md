@@ -75,6 +75,8 @@ beyond typos.
   remembers it for that folder. After the next failure it says so. See [What fix memory keeps](#what-fix-memory-keeps).
 - **Check before running.** The `smartsh` shell warns before a project command that will likely fail, for example
   because `node_modules` is missing. See [What is checked before running](#what-is-checked-before-running).
+- **A home screen.** `Ctrl+K` in the `smartsh` shell, or `smartsh home` anywhere: the last failure and its fix, the
+  state of your project, your week, and one search for everything. See [The home screen](#the-home-screen).
 - **History search.** `smartsh history [words]` opens a list of commands that worked before, this folder's first.
   See [Searching past commands](#searching-past-commands).
 - **Folder typos.** `cd botcontrl` finds `BotControl` and goes there. With several close matches
@@ -253,6 +255,20 @@ Heads up: node_modules is missing, so npm run dev will likely fail. Install firs
 The command still runs. Each warning is shown once per folder until you leave the shell. Turn it off with
 `smartsh set project_checks_enabled off`.
 
+### The home screen
+
+Press `Ctrl+K` at the end of the line in the `smartsh` shell, or run `smartsh home`.
+
+- **Search.** Past commands, this project's commands, `how` recipes, themes and settings, all in one list. `Enter`
+  puts the command on the prompt (in your normal terminal it prints it). Nothing runs from this screen. On a setting or
+  a theme, `Enter` changes it.
+- **Last failure.** What it means, and what fixed it before. This project: missing packages, a missing `.env`, a port
+  that is taken, files that are not committed.
+- **Themes.** `Ctrl+T` on the screen, or `smartsh theme glass`, `neon`, `light` or `plain`. The first three need a
+  terminal with 24-bit colour. Without it, over ssh, or with `NO_COLOR` set, the plain look is used.
+- The lights stop moving 8 seconds after the last key. `smartsh set home_motion_enabled off` keeps them still.
+- In the middle of a line `Ctrl+K` still deletes to the end. `smartsh set home_enabled off` gives you that everywhere.
+
 ### Searching past commands
 
 ```text
@@ -323,6 +339,9 @@ on/off. Run `smartsh reload` inside the shell after editing it.
 | `fix_memory_enabled` | Remembering what fixed a failed command |
 | `fix_memory_in_terminal_enabled` | The same in bash, zsh and fish. Off by default, for terminals opened after the change |
 | `project_checks_enabled` | Warnings before a project command that will likely fail |
+| `home_enabled` | The home screen, and Ctrl+K in the `smartsh` shell |
+| `home_motion_enabled` | Moving lights on the home screen |
+| `theme` | The look of the home screen: `glass`, `neon`, `light` or `plain`. Change it with `smartsh theme` |
 | `history_search_enabled` | The search in `smartsh history` |
 | `damage_preview_enabled` | How much a risky `rm` or `git clean` would delete |
 | `undo_enabled`, `trash_days` | Undo for `rm`, and how long deleted files are kept |

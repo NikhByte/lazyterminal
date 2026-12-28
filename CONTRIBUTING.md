@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping. smartsh is a small project (under 5,000 lines of Python), so most changes are small.
+Thanks for helping. smartsh is a small project (about 6,000 lines of Python), so most changes are small.
 
 ## Set up
 
@@ -28,6 +28,7 @@ All tests should pass before and after your change. CI runs them on Python 3.10 
 | `smartsh/safety.py` | Which commands ask first, and why |
 | `smartsh/private.py` | Passwords and keys in a command, which are never stored |
 | `smartsh/checks.py` | Warnings before a project command that will likely fail |
+| `smartsh/home.py`, `smartsh/glass.py` | The home screen; drawing glass panels, and the themes |
 | `smartsh/history.py` | `smartsh history`, the search in past commands |
 | `smartsh/runner.py` | Runs a command for the shell, and reads its error text when that is switched on |
 | `smartsh/fixes.py` | Fix memory: what made a failed command work again |

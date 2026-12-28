@@ -70,6 +70,18 @@ def totals(days: int = 7, path: Path | None = None) -> dict[str, Counter]:
     return result
 
 
+def by_day(days: int = 7, path: Path | None = None) -> list[tuple[str, int]]:
+    """(first letter of the weekday, everything counted), the oldest day first."""
+    stored = read_json(path or STATS_PATH).get("days")
+    result = []
+    for back in range(days - 1, -1, -1):
+        day = date.today() - timedelta(days=back)
+        kinds = stored.get(day.isoformat()) if isinstance(stored, dict) else None
+        counts = [c for c in kinds.values() if isinstance(c, dict)] if isinstance(kinds, dict) else []
+        result.append(("MTWTFSS"[day.weekday()], sum(n for c in counts for n in c.values() if isinstance(n, int))))
+    return result
+
+
 def _times(n: int) -> str:
     return "once" if n == 1 else f"{n} times"
 
