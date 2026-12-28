@@ -23,6 +23,8 @@ USAGE = """usage: smartsh [--no-explain] [--help] [--version] [command]
   dirs                  list the folders you use most (j NAME jumps to one); dirs reset forgets them
   home [WORDS]          one screen for the last failure, this project and a search for everything
   theme [NAME]          the look of the home screen: glass, neon, light or plain
+  save NAME COMMAND     give a command a short name, with {blanks} if you like
+  saved [NAME VALUES]   list your saved commands, or print one filled in; saved remove NAME deletes it
   history [WORDS]       search the commands that worked in the smartsh shell, and print the one you pick
   fixes [reset]         list what fixed failed commands in your folders, or forget it
   stats [DAYS]          what smartsh did for you this week; stats reset forgets it
@@ -75,6 +77,14 @@ def main(argv: list[str] | None = None) -> int:
         from .dirs import dirs_main
 
         return dirs_main(args[1:])
+    if args[0] == "save":
+        from .saved import save_main
+
+        return save_main(args[1:])
+    if args[0] == "saved":
+        from .saved import saved_main
+
+        return saved_main(args[1:])
     if args[0] == "home":
         from .home import home_main
 

@@ -29,6 +29,7 @@ def default_config() -> dict:
         "notice_enabled": True,
         "notice_seconds": 20,
         "secret_check_enabled": True,
+        "saved_commands_enabled": True,
         "home_enabled": True,
         "home_motion_enabled": True,
         "theme": "glass",

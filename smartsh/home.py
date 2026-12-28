@@ -22,7 +22,7 @@ from prompt_toolkit.keys import Keys
 from prompt_toolkit.layout import FormattedTextControl, Layout, Window
 from prompt_toolkit.output import ColorDepth, create_output
 
-from . import checks, glass, history, howto, settings, stats
+from . import checks, glass, history, howto, saved, settings, stats
 from .config import ensure_config
 from .defaults import BUILTINS
 from .project import ProjectCache
@@ -114,6 +114,8 @@ class Home:
         found: list[Item] = []
         if self.failure and self.failure.fix and fits(self.failure.fix, self.failure.line):
             found.append(Item(self.failure.fix, f"fixed {self.failure.line}", self.failure.fix))
+        if self.cfg.get("saved_commands_enabled", True):
+            found += [Item(f"@{n}", c, f"@{n}") for n, c in sorted(saved.load().items()) if words and fits(f"@{n}", c)]
         commands = [
             Item(p.command, p.used, p.command)
             for p in self.past if fits(p.command) and (p.here or not only_here)

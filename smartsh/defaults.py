@@ -130,6 +130,8 @@ BUILTINS = {
     "help": "Show smartsh help",
     "how": "Find a command in plain words: how unzip a file",
     "why": "Explain the last failed command, and what fixed it before",
+    "save": "Give a command a short name: save deploy ssh {server} ./deploy.sh",
+    "smartsh saved": "List your saved commands, used as @name",
     "undo": "Bring back what the last rm deleted",
     "smartsh trash": "List what undo can bring back",
     "smartsh here": "Show what smartsh found in this folder",

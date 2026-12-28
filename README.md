@@ -77,6 +77,9 @@ beyond typos.
   because `node_modules` is missing. See [What is checked before running](#what-is-checked-before-running).
 - **A home screen.** `Ctrl+K` in the `smartsh` shell, or `smartsh home` anywhere: the last failure and its fix, the
   state of your project, your week, and one search for everything. See [The home screen](#the-home-screen).
+- **Saved commands.** `save deploy ssh {server} ./deploy.sh` gives a command a short name. `@deploy web1` runs it, and
+  `@deploy` asks for the server. `save deploy` alone keeps the last command that worked. In your normal terminal,
+  `smartsh saved deploy web1` prints it.
 - **Secrets before a commit.** In the `smartsh` shell, `git commit` first looks for passwords, keys and files like
   `.env` in what would be added, says where they are, and asks. It knows common forms, so it can miss one.
 - **Long commands.** When a command took more than 20 seconds, the `smartsh` shell says how long, rings the bell and
@@ -346,6 +349,7 @@ on/off. Run `smartsh reload` inside the shell after editing it.
 | `project_checks_enabled` | Warnings before a project command that will likely fail |
 | `notice_enabled` | Telling when a long command has finished |
 | `notice_seconds` | How long is long (20) |
+| `saved_commands_enabled` | `save NAME COMMAND` and `@NAME` |
 | `secret_check_enabled` | Looking for passwords and keys before `git commit` |
 | `home_enabled` | The home screen, and Ctrl+K in the `smartsh` shell |
 | `home_motion_enabled` | Moving lights on the home screen |

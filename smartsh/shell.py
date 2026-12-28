@@ -29,7 +29,7 @@ from .errors import explain_error_output
 from .explain import explain_failure
 from .preview import preview
 from .project import ProjectCache
-from . import dirs, fixes, history, home, howto, leaks, notice, runner, stats, trash
+from . import dirs, fixes, history, home, howto, leaks, notice, runner, saved, stats, trash
 from .defaults import BUILTINS, COMMAND_HINTS, EVERYDAY
 from .flags import MAX_LENGTH, explain_flags
 from .personalization import (
@@ -86,6 +86,7 @@ class SmartShell:
         self.fix_tracker = fixes.FixTracker()
         self.shown_warnings: set[tuple[str, str]] = set()  # folder and kind, once per session
         self.next_line = ""  # put on the next prompt, for editing
+        self.last_success = ""  # for `save NAME`
         self.home_query: str | None = None  # Ctrl+K was pressed, with this on the line
         # for `why`: line, exit code, folder, and the error text when that is switched on (never written to disk)
         self.last_failure: tuple[str, int, str, str] | None = None
@@ -178,6 +179,9 @@ class SmartShell:
 
     def rank_candidates(self, query: str) -> list[str]:
         """What you use in this folder, then the folder's own commands, then everything else ranked."""
+        if query.startswith("@") and self.cfg.get("saved_commands_enabled", True):
+            self._folder_sources = {f"@{name}": command for name, command in sorted(saved.load().items())}
+            return [name for name in self._folder_sources if name.startswith(query.split()[0])]
         top_n = int(self.cfg.get("learning_top_n", 12))
         cwd = str(Path.cwd())
         learning = self.cfg.get("learning_enabled", True)
@@ -265,6 +269,8 @@ class SmartShell:
         flags = explain_flags(stripped, min(room, MAX_LENGTH))
         if flags:
             return flags
+        if first.startswith("@"):
+            return saved.load().get(first[1:], "no such saved command")
         if first == "how":
             return "find a command in plain words"
         if first == "j":
@@ -297,6 +303,13 @@ class SmartShell:
         except (KeyboardInterrupt, EOFError):
             return False
 
+    @staticmethod
+    def _ask_text(label: str) -> str:
+        try:
+            return prompt(label, completer=PathCompleter(expanduser=True), complete_while_typing=False)
+        except (KeyboardInterrupt, EOFError):
+            return ""
+
     def _is_dangerous(self, line: str) -> bool:
         return risk_reason(line) is not None
 
@@ -325,6 +338,9 @@ class SmartShell:
                 print(f"  {cmd:24} {desc}")
             return True
         words = line.split()
+        if words[:1] == ["save"] or words[:2] == ["smartsh", "save"]:
+            self._save(line.split(None, 1 if words[0] == "save" else 2)[1:])
+            return True
         if line == "why":
             self._why()
             return True
@@ -340,7 +356,7 @@ class SmartShell:
         if words[:2] == ["smartsh", "history"]:
             self._history(" ".join(words[2:]))
             return True
-        if words[:1] == ["smartsh"] and words[1:2] and words[1] in {"dirs", "stats", "explain", "doctor", "set", "undo", "trash", "fixes", "theme"}:
+        if words[:1] == ["smartsh"] and words[1:2] and words[1] in {"dirs", "stats", "explain", "doctor", "set", "undo", "trash", "fixes", "theme", "saved"}:
             from .cli import main as cli_main
 
             rest = line.split(None, 2)[2:]
@@ -384,6 +400,14 @@ class SmartShell:
             return True
         return False
 
+    def _save(self, rest: list[str]) -> None:
+        """`save deploy ssh {server}`; without a command, the last one that worked."""
+        if not self.cfg.get("saved_commands_enabled", True):
+            print(saved.OFF)
+            return
+        name, _, command = rest[-1].partition(" ") if rest else ("", "", "")
+        print(saved.save(name, command or (self.last_success if name else ""), self._denylist()))
+
     def _home(self, query: str = "", typed: str = "") -> None:
         """`typed` was on the prompt when Ctrl+K was pressed, and returns there when nothing is chosen."""
         if not self.cfg.get("home_enabled", True):
@@ -416,6 +440,8 @@ class SmartShell:
     def _finished(self, line: str, code: int, errors: str = "") -> None:
         """After every command: remember it for `why`, and notice when something fixed an earlier failure."""
         self.last_failure = (line, code, os.getcwd(), errors) if code else None
+        if not code:
+            self.last_success = line
         if code and code != 130:
             self.open_failure = self.last_failure
         elif self.open_failure and self.open_failure[0] == line:
@@ -450,17 +476,10 @@ class SmartShell:
 
     def _how(self, question: str) -> str | None:
         """`how unzip a file`: show the command, fill in the blanks, and return it when the answer is yes."""
-
-        def ask_text(label: str) -> str:
-            try:
-                return prompt(label, completer=PathCompleter(expanduser=True), complete_while_typing=False)
-            except (KeyboardInterrupt, EOFError):
-                return ""
-
         if not question:
             print("Say what you want to do: how unzip a file")
             return None
-        return howto.answer(question, print, ask_text, self._ask)
+        return howto.answer(question, print, self._ask_text, self._ask)
 
     def _remove(self, line: str, removal: trash.Removal) -> bool:
         """rm with undo. Same rules as rm: a folder needs -r, a missing file is an error without -f."""
@@ -667,6 +686,14 @@ class SmartShell:
                     continue
                 line = picked  # goes through the same checks as a typed line
                 self.session.history.append_string(line)
+
+            if line.startswith("@") and self.cfg.get("saved_commands_enabled", True):
+                command, problem = saved.expand(line, self._ask_text)
+                if not command:
+                    print(problem or "Stopped.")
+                    continue
+                print(f"  {command}")
+                line = command  # goes through the same checks as a typed line
 
             # built-ins first, so autocorrect never touches them
             if self._run_builtin(line):
