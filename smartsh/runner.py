@@ -10,9 +10,11 @@ from __future__ import annotations
 import os
 import re
 import select
+import shlex
 import signal
 import struct
 import subprocess
+import tempfile
 import threading
 
 try:
@@ -39,6 +41,21 @@ def run(argv: list[str], keep_errors: bool = False) -> tuple[int, str]:
             if terminal:
                 return _run_reading_errors(argv, *terminal)
     return _exit_code(_wait(subprocess.Popen(argv))), ""
+
+
+def run_and_follow(shell: str, line: str, keep_errors: bool = False) -> tuple[int, str, str]:
+    """Run a line; with a `cd` in it, also tell in which folder it ended (otherwise "")."""
+    if not re.search(r"(?:^|[\s;&|(])(?:cd|pushd|popd)(?:$|[\s;&|)])", line):
+        return (*run([shell, "-lc", line], keep_errors=keep_errors), "")
+    keep = "set -l smartsh_code $status" if os.path.basename(shell) == "fish" else "smartsh_code=$?"
+    with tempfile.TemporaryDirectory(prefix="smartsh-") as folder:
+        note = os.path.join(folder, "pwd")
+        code, errors = run([shell, "-lc", f"{line}\n{keep}\npwd > {shlex.quote(note)}\nexit $smartsh_code"], keep_errors=keep_errors)
+        try:
+            with open(note, encoding="utf-8", errors="surrogateescape") as file:
+                return code, errors, file.read().removesuffix("\n")
+        except OSError:  # the line ended the shell itself
+            return code, errors, ""
 
 
 def _wait_aside(process: subprocess.Popen) -> tuple[list[int], int]:

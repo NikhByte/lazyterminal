@@ -1,7 +1,11 @@
 from __future__ import annotations
 
+import io
+import os
+import shutil
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
@@ -60,6 +64,32 @@ class ShellBehaviorTests(unittest.TestCase):
             shell._run_external("does-not-exist")
             printed = [" ".join(str(arg) for arg in call.args) for call in mock_print.call_args_list]
             self.assertTrue(any("Command not found." in line for line in printed))
+
+    def test_a_line_with_cd_runs_whole_and_the_shell_follows(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            (root / "sub dir" / "deep").mkdir(parents=True)
+            self.addCleanup(os.chdir, os.getcwd())
+            shell = SmartShell(overrides={"learning_enabled": False, "fix_memory_enabled": False, "stats_enabled": False, "folder_jump_enabled": False})
+            for program in filter(None, map(shutil.which, ("bash", "zsh", "fish", "sh"))):
+                for line, ends, made in (
+                    ("cd 'sub dir' && touch made", "sub dir", "sub dir/made"), ("cd 'sub dir'; touch made; cd ..", "", "sub dir/made"),
+                    ("touch made && cd 'sub dir/deep'", "sub dir/deep", "made"), ("(cd 'sub dir' && touch made) || true", "", "sub dir/made"),
+                    ("cd 'sub dir'; false", "sub dir", None), ("cd nope && touch made", "", None), ("cd 'sub dir'; exit 3", "", None),
+                ):
+                    if program.endswith("fish") and line.startswith("("):
+                        continue
+                    os.chdir(root)
+                    with patch.dict(os.environ, {"SHELL": program}), redirect_stdout(io.StringIO()):
+                        ok = shell._run_external(line)
+                    self.assertEqual(os.getcwd(), str(root / ends) if ends else str(root), (program, line))
+                    self.assertEqual(ok, made is not None, (program, line))
+                    if made:
+                        (root / made).unlink()
+            os.chdir(root)
+            with redirect_stdout(io.StringIO()):
+                shell._run_external("cd 'sub dir'")
+            self.assertEqual(os.getcwd(), str(root / "sub dir"))
 
     def test_a_shell_that_does_not_exist(self) -> None:
         shell = SmartShell(overrides={"learning_enabled": False, "fix_memory_enabled": False})

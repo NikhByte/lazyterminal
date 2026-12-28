@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -50,6 +51,9 @@ WELCOME = """Welcome to smartsh. Three things to know:
   - Ctrl+K searches your commands and recipes.
   - After an error, press the right arrow to take the fix that waits in grey.
   - Type 'help' for the rest, and 'exit' to leave."""
+
+
+_NEEDS_A_SHELL = re.compile(r"[;&|<>$`(){}*?\[\n]")  # more than a plain `cd folder`
 
 
 class PrivateHistory(FileHistory):
@@ -371,6 +375,14 @@ class SmartShell:
         if self.cfg.get("folder_jump_enabled", True):
             dirs.add_folder(os.getcwd())
 
+    def _follow(self, folder: str) -> None:
+        """Go where a line such as `cd build && make` ended up."""
+        if folder and folder != os.getcwd():
+            try:
+                self._change_folder(folder)
+            except OSError:
+                pass
+
     def _jump(self, words: list[str]) -> None:
         found = dirs.find_folder(words, cwd=os.getcwd())
         if not found:
@@ -643,7 +655,7 @@ class SmartShell:
         if not parts:
             return False
 
-        if parts[0] == "cd":
+        if parts[0] == "cd" and not _NEEDS_A_SHELL.search(line) and len(parts) <= 2:
             target = parts[1] if len(parts) > 1 else str(Path.home())
             back = target == "-"
             if back:
@@ -697,7 +709,7 @@ class SmartShell:
         shell = next((s for s in (os.environ.get("SHELL"), "/bin/bash") if s and shutil.which(s)), "/bin/sh")
         change = moves.begin(line) if self.cfg.get("undo_enabled", True) else None
         started = time.monotonic()
-        code, errors = runner.run([shell, "-lc", line], keep_errors=self.cfg.get("error_reading_enabled", False))
+        code, errors, folder = runner.run_and_follow(shell, line, self.cfg.get("error_reading_enabled", False))
         seconds = self.took = time.monotonic() - started
         replaced = moves.finish(change) if change else 0
         if change:
@@ -708,6 +720,7 @@ class SmartShell:
         if self.cfg.get("notice_enabled", True) and long_enough and code != 130 and not notice.is_yours(line):
             notice.finished(line, seconds, code)
         self._finished(line, code, errors)
+        self._follow(folder)
         if code == 0:
             self._record_learning(line, 0.0 if notice.is_yours(line) else seconds)
             return True
