@@ -1,6 +1,6 @@
-"""The line at the top of the window: time, processor, memory, network, battery, disk and uptime.
+"""The bar at the top of the window: time, processor, memory, network, battery, disk and uptime.
 
-It is there while the prompt waits. Two lines are inserted at the top of the screen when the prompt appears,
+It is there while the prompt waits. A few lines are inserted at the top of the screen when the prompt appears,
 and taken out again before a command runs. So nothing is ever drawn over your output, no line of it is lost
 from the scrollback, and full-screen programs have the whole window.
 
@@ -16,14 +16,13 @@ import sys
 import time
 from pathlib import Path
 
-from .look import TERMINAL, WARM
+from . import look
 
-LINES = 2
 SPARE = 2  # free lines below the prompt, so that Enter does not scroll the screen while the header is there
 SMALLEST = (40, 12)  # columns and lines
 _COLOURS = {  # label -> 24-bit colour, and the terminal's own
-    "TIME": ("#b8b0d8", "37"), "CPU": ("#a8d08d", "32"), "LOAD": ("#a8d08d", "32"), "RAM": ("#8fb8f0", "34"), "NET": ("#8fb8f0", "36"),
-    "BAT": ("#f2d08c", "33"), "DISK": ("#f090a8", "35"), "UP": ("#b8b0d8", "37"),
+    "TIME": ("#f2b45c", "33"), "CPU": ("#b9dba0", "32"), "LOAD": ("#b9dba0", "32"), "RAM": ("#a9c8f2", "34"), "NET": ("#a9c8f2", "36"),
+    "BAT": ("#f2d08c", "33"), "DISK": ("#f5a9b8", "35"), "UP": ("#cdc4e6", "37"),
 }
 _LEAVE_OUT_FIRST = ("UP", "DISK", "NET", "BAT", "RAM", "CPU", "LOAD")  # when the window is narrow
 
@@ -148,35 +147,84 @@ class Readings:
         return [(label, values[label]) for label in order if values.get(label)]
 
 
-def as_line(values: list[tuple[str, str]], columns: int, theme: str) -> str:
-    """The first line, never wider than the window."""
+def _fitting(values: list[tuple[str, str]], columns: int, gap: int) -> list[tuple[str, str]]:
+    """What there is room for in a window of this width."""
     values = list(values)
-
-    def width() -> int:
-        return 1 + sum(len(label) + 1 + len(value) for label, value in values) + 3 * (len(values) - 1)
-
     for label in _LEAVE_OUT_FIRST:
-        if width() < columns:
+        if sum(len(name) + 1 + len(value) for name, value in values) + gap * (len(values) - 1) <= columns:
             break
         values = [v for v in values if v[0] != label]
+    return values
 
-    def paint(text: str, which: tuple[str, str]) -> str:
-        if theme == WARM:
-            r, g, b = (int(which[0][i : i + 2], 16) for i in (1, 3, 5))
-            return f"\x1b[38;2;{r};{g};{b}m{text}\x1b[39m"
-        return f"\x1b[{which[1]}m{text}\x1b[39m"
 
-    bar = paint(" │ ", ("#6f655c", "90"))
-    return " " + bar.join(f"{paint(label, _COLOURS[label])} {value}" for label, value in values)
+def _rgb(colour: str) -> str:
+    return ";".join(str(int(colour[i : i + 2], 16)) for i in (1, 3, 5))
+
+
+def plain_bar(values: list[tuple[str, str]], columns: int) -> list[str]:
+    """In the terminal's own colours: one line, and a rule below it."""
+    shown = _fitting(values, columns - 3, 3)
+    text = " \x1b[90m│\x1b[39m ".join(f"\x1b[{_COLOURS[label][1]}m{label}\x1b[39m {value}" for label, value in shown)
+    return [f" {text}", f"\x1b[90m{'─' * (columns - 1)}\x1b[39m"]
+
+
+def glass_bar(values: list[tuple[str, str]], columns: int) -> list[str]:
+    """A pane of warm glass, only as wide as it needs to be: half a line of edge, the text, half a line of edge."""
+    shown = _fitting(values, columns - 8, 4)
+    cells: list[tuple[str, str, bool]] = [(" ", look.GLASS_INK, False)] * 2
+    for n, (label, value) in enumerate(shown):
+        if n:
+            cells += [(" ", look.GLASS_DIM, False)] * 4
+        cells += [(ch, _COLOURS[label][0], True) for ch in label] + [(" ", look.GLASS_INK, False)]
+        cells += [(ch, look.GLASS_INK, False) for ch in value]
+    cells += [(" ", look.GLASS_INK, False)] * min(14, columns - 2 - len(cells))  # room to fade out
+    width = len(cells)
+
+    def edge(block: str, left: str, part: str) -> str:
+        out, last = "", ""
+        for i in range(width):
+            colour = look.glass(i / width, part)
+            if colour != last:
+                out += f"\x1b[38;2;{_rgb(colour)}m"
+                last = colour
+            out += left if i == 0 else block
+        return f" {out}\x1b[39m"
+
+    middle, last = f"\x1b[38;2;{_rgb(look.glass(0))}m▐", ("", "", False)  # half a character, in line with the corners
+    for i, (ch, colour, bold) in enumerate(cells[1:], start=1):
+        now = (look.glass(i / width), colour, bold)
+        if now != last:
+            middle += f"\x1b[{'1' if bold else '22'};38;2;{_rgb(colour)};48;2;{_rgb(now[0])}m"
+            last = now
+        middle += ch
+    return [edge("▄", "▗", "top"), f" {middle}\x1b[0m", edge("▀", "▝", "bottom")]
+
+
+def _kind() -> str:
+    """The terminals in which the bar was tested to leave nothing behind. Elsewhere it is not shown."""
+    if os.environ.get("TMUX") or os.environ.get("TERM") == "xterm-kitty":
+        return "plain"
+    return "vte" if os.environ.get("VTE_VERSION") else ""
+
+
+def _take_out(lines: int, columns: int, kind: str) -> str:
+    """Delete lines at the top. GNOME Terminal and its relatives (VTE) would move them to the scrollback, except
+    between side margins, so there it is done in two parts next to each other."""
+    if kind != "vte":
+        return f"\x1b[H\x1b[{lines}M"
+    split = columns - 2
+    return f"\x1b[?69h\x1b[1;{split}s\x1b[H\x1b[{lines}M\x1b[{split + 1};{columns}s\x1b[1;{split + 1}H\x1b[{lines}M\x1b[?69l"
 
 
 class Header:
-    """Puts it on the screen and takes it off. Only the cursor keys of the terminal are used, no scroll area."""
+    """Puts it on the screen and takes it off again."""
 
     def __init__(self) -> None:
         self.readings: Readings | None = None
         self.size: tuple[int, int] | None = None  # of the window when it was put there; None: it is not there
-        self.theme = TERMINAL
+        self.warm = False
+        self.lines = 0
+        self.kind = ""
 
     @staticmethod
     def _window() -> tuple[int, int]:
@@ -185,16 +233,15 @@ class Header:
 
     def show(self, theme: str, room: int = 0) -> None:
         """Before a prompt. `room`: free lines that are needed below it."""
-        window = self._window()
-        below = LINES + SPARE + room
-        if self.size or not sys.stdout.isatty() or os.environ.get("TERM") in {None, "", "dumb"}:
-            return
-        if window[0] < SMALLEST[0] or window[1] < max(SMALLEST[1], below + 4):
+        window, self.warm, self.kind = self._window(), theme == look.WARM, _kind()
+        self.lines = 3 if self.warm else 2
+        below = self.lines + SPARE + room
+        if self.size or not self.kind or not sys.stdout.isatty() or window[0] < SMALLEST[0] or window[1] < max(SMALLEST[1], below + 4):
             return
         self.readings = self.readings or Readings()
-        self.theme, self.size = theme, window
+        self.size = window
         # lines that go off the top here do go to the scrollback; then insert, and follow with the cursor
-        sys.stdout.write("\n" * below + f"\x1b[{below}A" + f"\x1b7\x1b[H\x1b[{LINES}L\x1b8\x1b[{LINES}B")
+        sys.stdout.write("\n" * below + f"\x1b[{below}A" + f"\x1b7\x1b[H\x1b[{self.lines}L\x1b8\x1b[{self.lines}B")
         self.paint()
 
     def paint(self) -> None:
@@ -204,15 +251,13 @@ class Header:
         if self._window() != self.size:  # the window was resized, so nobody knows where the lines are now
             self.size = None
             return
-        columns = self.size[0]
-        line = as_line(self.readings.show(), columns, self.theme)
-        rule = "\x1b[38;2;111;160;90m" if self.theme == WARM else "\x1b[32m"
-        sys.stdout.write(f"\x1b7\x1b[H\x1b[0m{line}\x1b[K\x1b[2;1H{rule}{'─' * (columns - 1)}\x1b[0m\x1b[K\x1b8")
+        rows = (glass_bar if self.warm else plain_bar)(self.readings.show(), self.size[0])
+        sys.stdout.write("\x1b7" + "".join(f"\x1b[{n};1H\x1b[0m{row}\x1b[0m\x1b[K" for n, row in enumerate(rows, start=1)) + "\x1b8")
         sys.stdout.flush()
 
     def hide(self) -> None:
         """Before anything else is printed. What was moved down moves up again."""
         if self.size and self._window() == self.size:
-            sys.stdout.write(f"\x1b7\x1b[H\x1b[{LINES}M\x1b8\x1b[{LINES}A")
+            sys.stdout.write(f"\x1b7{_take_out(self.lines, self.size[0], self.kind)}\x1b8\x1b[{self.lines}A")
             sys.stdout.flush()
         self.size = None

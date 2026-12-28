@@ -458,7 +458,7 @@ class SmartShell:
             known = fixes.best_fix(line, folder, self._denylist())[0]
             fix = (line, known) if known and folder == os.getcwd() else None
         past = history.load(os.getcwd(), self._denylist(), self.learning_store.data_path)
-        self._show_header(search.ROWS_EXPLAINED + 2)
+        self._show_header(search.ROWS_EXPLAINED + 4)
         try:
             self.next_line = search.open_search(search.Finder(os.getcwd(), self.cfg, past, fix), query, every_second=self.header.paint) or typed
         finally:

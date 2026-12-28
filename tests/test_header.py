@@ -12,7 +12,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-from smartsh import header
+from smartsh import header, look
 
 try:
     from prompt_toolkit.application import create_app_session
@@ -89,18 +89,32 @@ class ReadingsTests(unittest.TestCase):
 
     def test_it_never_wraps(self) -> None:
         values = [("TIME", "16:22:12"), ("CPU", " 15% (57°C)"), ("RAM", "12.9G (57%)"), ("NET", "↓195K/s ↑35K/s"), ("BAT", "80%"), ("DISK", "74%"), ("UP", "2h 7m")]
-        for theme in ("warm", "terminal"):
+        for bar, count in ((header.glass_bar, 3), (header.plain_bar, 2)):
             for columns in range(40, 130):
-                plain = re.sub(r"\x1b\[[\d;]*m", "", header.as_line(values, columns, theme))
-                self.assertLess(len(plain), columns)
-                self.assertIn("TIME 16:22:12", plain)
-        self.assertTrue(re.sub(r"\x1b\[[\d;]*m", "", header.as_line(values, 130, "warm")).endswith("UP 2h 7m"))
+                rows = [re.sub(r"\x1b\[[\d;]*m", "", row) for row in bar(values, columns)]
+                self.assertEqual(len(rows), count)
+                self.assertLess(max(map(len, rows)), columns)
+                self.assertIn("TIME 16:22:12", "".join(rows))
+            self.assertIn("UP 2h 7m", rows[1 if count == 3 else 0])
+
+    def test_text_on_glass_is_readable(self) -> None:
+        def light(colour: str) -> float:
+            parts = [int(colour[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+            r, g, b = (c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in parts)
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+        labels = [colour for colour, _ in header._COLOURS.values()]
+        for part, texts in (("middle", [look.GLASS_INK, look.GLASS_DIM, look._WARM["accent"], look._WARM["bad"], look._WARM["good"], *labels]), ("top", [look.GLASS_INK])):
+            for n in range(11):
+                for text in texts:
+                    ratio = (light(text) + 0.05) / (light(look.glass(n / 10, part)) + 0.05)
+                    self.assertGreater(ratio, 4.5, (part, n, text))
 
 
 class HeaderTests(unittest.TestCase):
     def make(self, columns: int = 100, lines: int = 30) -> tuple["header.Header", Terminal]:
         self.window = [os.terminal_size((columns, lines))]
-        for p in (patch.object(header.shutil, "get_terminal_size", side_effect=lambda: self.window[0]), patch.dict(os.environ, {"TERM": "xterm-256color"})):
+        for p in (patch.object(header.shutil, "get_terminal_size", side_effect=lambda: self.window[0]), patch.dict(os.environ, {"TERM": "xterm-kitty", "TMUX": ""})):
             p.start()
             self.addCleanup(p.stop)
         return header.Header(), Terminal()
@@ -109,10 +123,10 @@ class HeaderTests(unittest.TestCase):
         top, out = self.make()
         with redirect_stdout(out):
             top.show("warm")
-            self.assertIn("\x1b[2L", out.getvalue())
+            self.assertIn("\x1b[3L", out.getvalue())
             top.hide()
             text = out.getvalue()
-            self.assertTrue(text.endswith("\x1b7\x1b[H\x1b[2M\x1b8\x1b[2A"))
+            self.assertTrue(text.endswith("\x1b7\x1b[H\x1b[3M\x1b8\x1b[3A"))
             top.hide()  # a second time does nothing
             top.paint()
             self.assertEqual(out.getvalue(), text)
@@ -130,7 +144,7 @@ class HeaderTests(unittest.TestCase):
             self.assertNotEqual(out.getvalue(), before)
 
     def test_where_it_does_not_fit(self) -> None:
-        for size, room, term in (((30, 30), 0, "xterm"), ((100, 8), 0, "xterm"), ((100, 20), 14, "xterm"), ((100, 30), 0, "dumb")):
+        for size, room, term in (((30, 30), 0, "xterm-kitty"), ((100, 8), 0, "xterm-kitty"), ((100, 20), 14, "xterm-kitty"), ((100, 30), 0, "xterm"), ((100, 30), 0, "dumb")):
             top, out = self.make(*size)
             with patch.dict(os.environ, {"TERM": term}), redirect_stdout(out):
                 top.show("warm", room)
@@ -139,6 +153,12 @@ class HeaderTests(unittest.TestCase):
         with redirect_stdout(io.StringIO()) as plain:
             top.show("warm")
         self.assertEqual(plain.getvalue(), "")
+
+    def test_gnome_terminal_needs_another_way_to_delete(self) -> None:
+        with patch.dict(os.environ, {"TERM": "xterm-256color", "VTE_VERSION": "8400", "TMUX": ""}):
+            self.assertEqual(header._kind(), "vte")
+            code = header._take_out(3, 100, "vte")
+        self.assertEqual(code, "\x1b[?69h\x1b[1;98s\x1b[H\x1b[3M\x1b[99;100s\x1b[1;99H\x1b[3M\x1b[?69l")
 
     @unittest.skipIf(shell_mod is None, "prompt_toolkit not installed")
     def test_in_the_shell(self) -> None:

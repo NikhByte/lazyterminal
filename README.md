@@ -289,12 +289,15 @@ The command still runs. Each warning is shown once per folder until you leave th
 ### The line at the top
 
 ```text
- TIME 16:22:12 │ CPU  15% (57°C) │ RAM 12.9G (57%) │ NET ↓195K/s ↑35K/s │ BAT 80% │ DISK 74% │ UP 2h 7m
+ TIME 16:22:12    CPU  15% (57°C)    RAM 12.9G (57%)    NET ↓195K/s ↑35K/s    BAT 80%    DISK 74%    UP 2h 7m
 ```
 
 - The `smartsh` shell shows it at the top of the window while the prompt waits, and updates it every second.
 - It steps aside while a command runs, so programs have the whole window and no line of output is lost.
 - In a narrow window it shows less. A menu or a very long line also takes its place until the next prompt.
+- When you change the size of the window while it is there, one old copy can stay in the scrollback.
+- It is shown in GNOME Terminal, Ptyxis and others with the same engine (VTE), in kitty and in tmux. In other terminals it is
+  left out, because it was not tested there.
 - Linux shows everything it can find; macOS shows the time, the load and the disk.
 - Everything is read on your computer and nothing is stored. Turn it off with `smartsh set header_enabled off`.
 

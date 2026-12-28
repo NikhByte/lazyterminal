@@ -15,9 +15,19 @@ NAMES = [WARM, TERMINAL]
 _WARM = {
     "base": "#1f1b18", "ink": "#eadfd2", "dim": "#a3968a", "accent": "#f2b45c", "bad": "#ff8f7a", "good": "#a8d08d", "pick": "#322b26",
 }
+# warm glass: light falls in from the left, the upper edge catches it, and on the right it melts into the background
+_GLASS_LIT = {"top": (104, 80, 54), "middle": (74, 57, 41), "bottom": (58, 46, 35)}
+_GLASS_END = (31, 27, 24)  # the background
+GLASS_INK, GLASS_DIM = "#f3e9dd", "#c2b4a5"  # a little lighter than on the plain background
 _ANSI = {"accent": "36", "dim": "90", "bad": "31", "good": "32", "bold": "1"}
 _KNOWN_VARIABLES = ("VTE_VERSION", "KITTY_WINDOW_ID", "GHOSTTY_RESOURCES_DIR", "KONSOLE_VERSION", "ALACRITTY_WINDOW_ID", "WEZTERM_PANE")
 _KNOWN_PROGRAMS = {"iTerm.app", "WezTerm", "ghostty", "vscode"}
+
+
+def glass(place: float, part: str = "middle") -> str:
+    """The colour of the glass, from 0 (left) to 1 (right). part: middle, top or bottom."""
+    glow = (1 - min(1.0, max(0.0, place))) ** 1.25
+    return "#{:02x}{:02x}{:02x}".format(*(round(end + (lit - end) * glow) for lit, end in zip(_GLASS_LIT[part], _GLASS_END)))
 
 
 def can_be_warm() -> bool:
@@ -49,7 +59,7 @@ def style(theme: str):
     if theme == WARM:
         c = _WARM
         return Style.from_dict({
-            "accent": c["accent"], "dim": c["dim"], "bad": c["bad"], "good": c["good"], "pick": f"bg:{c['pick']}",
+            "accent": c["accent"], "dim": c["dim"], "bad": c["bad"], "good": c["good"], "glass-dim": GLASS_DIM, "pick": f"bg:{c['pick']}",
             "auto-suggestion": c["dim"],
             "completion-menu": f"bg:{c['pick']} {c['ink']}",
             "completion-menu.completion": f"bg:{c['pick']} {c['ink']}",

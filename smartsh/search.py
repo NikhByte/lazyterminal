@@ -167,7 +167,7 @@ class Screen:
 
     def __init__(self, finder: Finder, query: str = "", explained: bool = False) -> None:
         self.finder, self.query, self.explained = finder, query, explained
-        self.selected, self.only_here = 0, False
+        self.selected, self.only_here, self.warm = 0, False, False
         self.found = finder.items(query)
 
     def refresh(self) -> None:
@@ -183,7 +183,12 @@ class Screen:
         while get_cwidth(prompt + shown) > columns - 2 and shown:
             shown = shown[1:]
         out: Fragments = [("class:accent", prompt[:-2]), ("", prompt[-2:]), ("bold", shown), ("reverse", " "), ("", "\n")]
-        body = self._explained(columns, lines) if self.explained else self._list(columns, min(ROWS, max(3, lines - 3)))
+        edges = 2 if self.warm else 0
+        if self.warm:
+            columns = min(columns, 110)
+        body = self._explained(columns, lines - edges) if self.explained else self._list(columns, min(ROWS, max(3, lines - 3 - edges)))
+        if self.warm:
+            body = self._on_glass(body, columns)
         for row in body:
             out += [*row, ("", "\n")]
         place = f"{self.selected + 1} of {len(self.found)}" if self.found else "nothing found"
@@ -194,6 +199,25 @@ class Screen:
             keys.append("Ctrl+F all folders" if self.only_here else "Ctrl+F this folder")
         out.append(("class:dim", fit("  " + "    ".join([*keys, "Esc close"]), columns)))
         return out
+
+    @staticmethod
+    def _on_glass(body: list[Fragments], width: int) -> list[Fragments]:
+        """Every character gets the colour of the glass behind it. The selected line lets more light through."""
+        def edge(block: str, part: str) -> Fragments:
+            return [(look.glass(i / width, part), block) for i in range(width)]
+
+        out = [edge("▄", "top")]
+        for row in body:
+            line, place = [], 0
+            for style, text in row:
+                picked = "class:pick" in style
+                style = style.replace("class:pick", "bold" if picked and "accent" not in style and "dim" not in style else "").replace("class:dim", "class:glass-dim")
+                for ch in text:
+                    behind = look.glass(place / width * 0.7 if picked else place / width, "top" if picked else "middle")
+                    line.append((f"{'' if 'class:' in style else look.GLASS_INK} {style} bg:{behind}", ch))
+                    place += get_cwidth(ch)
+            out.append(line)
+        return [*out, edge("▀", "bottom")]
 
     def _row(self, item: Item, now: bool, width: int, text_width: int, with_note: bool = True) -> Fragments:
         pick = "class:pick" if now else ""
@@ -315,6 +339,7 @@ def open_search(finder: Finder, query: str = "", input=None, output=None, every_
         return screen.draw(size.columns, size.rows)
 
     theme = look.pick(finder.cfg.get("theme"))
+    screen.warm = theme == look.WARM
     app: Application = Application(
         layout=Layout(Window(FormattedTextControl(picture, focusable=True, show_cursor=False), dont_extend_height=True)),
         key_bindings=kb, style=look.style(theme), color_depth=look.depth(theme), erase_when_done=True, input=input, output=output,
