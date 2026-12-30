@@ -66,6 +66,9 @@ class SavedTests(unittest.TestCase):
         self.assertIn("It was: du", cli("saved", "remove", "big")[1])
         self.assertEqual(cli("saved", "remove", "big")[0], 1)
         self.assertEqual(cli("save", "x")[0], 2)
+        with patch.object(saved, "ensure_config", return_value={"saved_commands_enabled": False}):
+            for line in (["save", "x", "ls"], ["saved"]):
+                self.assertEqual(cli(*line), (1, saved.OFF + "\n"))
 
     @unittest.skipIf(shell_mod is None, "prompt_toolkit not installed")
     def test_in_the_shell(self) -> None:

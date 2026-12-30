@@ -83,10 +83,19 @@ def expand(line: str, ask: Callable[[str], str] | None, path: Path | None = None
     return fill(command, values), ""
 
 
+def _is_off() -> bool:
+    off = not ensure_config().get("saved_commands_enabled", True)
+    if off:
+        print(OFF, file=sys.stderr)
+    return off
+
+
 def save_main(args: list[str]) -> int:
     if len(args) < 2:
         print("usage: smartsh save NAME COMMAND, for example: smartsh save deploy 'ssh {server} ./deploy.sh'", file=sys.stderr)
         return 2
+    if _is_off():
+        return 1
     # one argument is a line as typed; several were split by the shell
     message = save(args[0], args[1] if len(args) == 2 else " ".join(a if a in map("{{{}}}".format, blanks(a)) else shlex.quote(a) for a in args[1:]), ensure_config().get("learning_denylist_patterns", []))
     print(message)
@@ -95,6 +104,8 @@ def save_main(args: list[str]) -> int:
 
 def saved_main(args: list[str]) -> int:
     """List them, remove one, or print one with its blanks filled in."""
+    if _is_off():
+        return 1
     commands = load()
     if len(args) == 2 and args[0] == "remove":
         name = args[1].lstrip("@")
