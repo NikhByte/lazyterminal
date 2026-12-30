@@ -69,6 +69,8 @@ def suggest_command(first_token: str, candidates: Iterable[str], threshold: floa
                 continue
         cost = typing_cost(word, name)
         if place is None:
+            if cost > allowed:
+                continue
             cost += 0.5
         elif cost > allowed and not (size == 2 and len(name) == 3 and cost <= 1.0):
             continue
@@ -113,7 +115,7 @@ def _fix_first_word(
         return f"{joined}{after}", f"joined '{head} {second}' -> '{joined}'"
 
     mapped = typo_map.get(head)
-    if mapped:
+    if mapped and not _is_executable(head):  # sl is a program too, for those who installed it
         return f"{mapped}{rest}", f"mapped '{head}' -> '{mapped}'"
 
     # a real program that is just not installed is not a typo: `rg` must not become `rev`
@@ -129,6 +131,10 @@ def _fix_first_word(
     return stripped, None
 
 
+# sudo with its options, some of which take a value: sudo -E -u root apt ...
+_SUDO = re.compile(r"sudo\s+(?:(?:-[CDghpRrTtUu]\s*[^\s-]\S*|--?[A-Za-z][\w-]*(?:=\S+)?|[A-Za-z_]\w*=\S*)\s+)*(?=[A-Za-z])")
+
+
 def is_guess(reason: str | None) -> bool:
     """True when the command name was worked out rather than known, so it may be a different program."""
     return bool(reason) and reason.startswith(("fuzzy ", "joined ", "split "))
@@ -141,7 +147,7 @@ def maybe_autocorrect(
     stripped = line.strip()
     if not stripped:
         return line, None
-    sudo = re.match(r"sudo\s+(?=[A-Za-z])", stripped)  # sudo atp update: the typo is in the second word
+    sudo = _SUDO.match(stripped)  # sudo atp update: the typo is in the word after it
     before = sudo.group() if sudo else ""
     fixed, reason = _fix_first_word(stripped[len(before):], typo_map, command_cache, threshold)
     fixed = before + fixed
