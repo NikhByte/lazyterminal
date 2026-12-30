@@ -58,6 +58,7 @@ class TrashTests(DamagedCase):
             broken = [{"items": [{"from": "/x"}]}, {"id": "1", "items": [{"from": "/x"}]}, {"id": "1", "kind": "mv", "items": ["x"]}, {"id": "1", "items": "x"}, 5]
             index.write_text(json.dumps({"batches": [{**good, "when": "x"}, *broken]}))
             self.assertEqual(trash.trash_main([]), 0)
+            trash.purge(30)  # nobody knows how old it is, so it stays
             self.assertEqual(trash.undo(), 0)
             self.assertEqual((self.dir / "a").read_text(), "mine")
             index.write_text(json.dumps({"batches": broken}))

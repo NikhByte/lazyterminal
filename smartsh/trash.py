@@ -192,7 +192,7 @@ def purge(days: float) -> None:
     if days <= 0:
         return
     limit = time.time() - days * DAY
-    old = [b for b in batches(read_json(index_path())) if number(b.get("when")) < limit]
+    old = [b for b in batches(read_json(index_path())) if 0 < number(b.get("when")) < limit]
     for batch in old:
         shutil.rmtree(TRASH_DIR / str(batch["id"]), ignore_errors=True)
         _replace(str(batch["id"]), [])
