@@ -70,7 +70,10 @@ def main(argv: list[str] | None = None) -> int:
         from .integration import how_main
 
         return how_main(args[1:])
-    if args == ["undo"]:
+    if args[0] == "undo":
+        if len(args) > 1:
+            print("usage: smartsh undo", file=sys.stderr)
+            return 2
         from .trash import undo
 
         return undo()
@@ -118,7 +121,7 @@ def main(argv: list[str] | None = None) -> int:
         from .settings import set_main
 
         return set_main(args[1:])
-    print(f"smartsh: unknown option '{args[0]}'\n", file=sys.stderr)
+    print(f"smartsh: unknown {'option' if args[0].startswith('-') else 'command'} '{args[0]}'\n", file=sys.stderr)
     print(USAGE, end="", file=sys.stderr)
     return 2
 

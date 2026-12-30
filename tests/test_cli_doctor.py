@@ -34,6 +34,10 @@ class CliTests(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("unknown option", err)
 
+    def test_unknown_command(self) -> None:
+        self.assertIn("unknown command 'nope'", self.run_cli(["nope"])[2])
+        self.assertEqual(self.run_cli(["undo", "x"])[2], "usage: smartsh undo\n")
+
     def test_doctor_runs(self) -> None:
         code, out, _ = self.run_cli(["doctor"])
         self.assertIn("doctor", out)
