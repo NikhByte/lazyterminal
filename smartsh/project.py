@@ -56,7 +56,7 @@ def _git_branch(git_path: Path) -> str | None:
     if not git_path.is_dir():
         return None
     try:
-        head = (git_path / "HEAD").read_text(encoding="utf-8").strip()
+        head = (git_path / "HEAD").read_text(encoding="utf-8", errors="replace").strip()
     except OSError:
         return None
     if head.startswith("ref: refs/heads/"):

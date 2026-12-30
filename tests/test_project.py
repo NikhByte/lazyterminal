@@ -30,6 +30,11 @@ class DetectProjectTests(unittest.TestCase):
         self.assertEqual(ctx.commands, {})
         self.assertEqual(ctx.kinds, [])
 
+    def test_a_branch_name_that_is_not_utf8(self) -> None:
+        (self.dir / ".git").mkdir()
+        (self.dir / ".git" / "HEAD").write_bytes(b"ref: refs/heads/caf\xe9\n")
+        self.assertEqual(detect_project(self.dir).kinds, ["git repository"])
+
     def test_package_json_scripts_use_the_right_package_manager(self) -> None:
         (self.dir / "package.json").write_text(json.dumps({"scripts": {"dev": "vite", "build": "vite build", "bad name": "x"}}))
         ctx = detect_project(self.dir)
