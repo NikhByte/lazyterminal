@@ -42,13 +42,10 @@ else
 fi
 
 cat <<'MSG'
-Installation complete.
+Done. For typo fixing and error help in your normal terminal, add one line and open a new terminal:
+  bash:  echo 'eval "$(smartsh init bash)"' >> ~/.bashrc
+  zsh:   echo 'eval "$(smartsh init zsh)"' >> ~/.zshrc
+  fish:  echo 'smartsh init fish | source' >> ~/.config/fish/config.fish
 
-Usage:
-  smartsh
-  lazyterminal
-
-Optional: make smartsh your default interactive shell launcher by adding this alias:
-  echo 'alias t=smartsh' >> ~/.bashrc
-  source ~/.bashrc
+Or run smartsh to use it as a shell of its own. If something looks wrong: smartsh doctor
 MSG
