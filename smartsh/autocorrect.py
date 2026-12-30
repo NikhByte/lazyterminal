@@ -10,7 +10,7 @@ from typing import Iterable
 
 from .defaults import EVERYDAY, SHELL_WORDS
 from .packages import known_program
-from .subcommands import SUBCOMMANDS, fix_subcommand
+from .subcommands import SUBCOMMANDS, SUDO, fix_subcommand
 
 
 # neighbours on a QWERTY keyboard, row by row
@@ -137,8 +137,7 @@ def _fix_first_word(
     return stripped, None
 
 
-# sudo with its options, some of which take a value: sudo -E -u root apt ...
-_SUDO = re.compile(r"sudo\s+(?:(?:-[CDghpRrTtUu]\s*[^\s-]\S*|--?[A-Za-z][\w-]*(?:=\S+)?|[A-Za-z_]\w*=\S*)\s+)*(?=[A-Za-z])")
+_SUDO = re.compile(SUDO)
 
 
 def is_guess(reason: str | None) -> bool:

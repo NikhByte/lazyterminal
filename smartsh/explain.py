@@ -42,9 +42,7 @@ def _first_word(line: str) -> str:
         parts = shlex.split(line)
     except ValueError:
         parts = line.split()
-    # skip a leading sudo so "sudo git ..." is explained as git
-    while parts and parts[0] == "sudo":
-        parts = parts[1:]
+    parts, _ = strip_prefixes(parts)  # "sudo git ..." is explained as git
     return Path(parts[0]).name if parts else ""
 
 

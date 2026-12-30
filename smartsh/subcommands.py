@@ -54,7 +54,9 @@ SUBCOMMANDS["pip3"] = SUBCOMMANDS["pip"]
 _NEVER_GUESS = {
     "clean", "delete", "drain", "halt", "kill", "poweroff", "prune", "reboot", "reset", "rm", "rmi", "unpublish",
 }
-_FIRST_TWO = re.compile(r"^(\s*(?:sudo\s+)?)([A-Za-z0-9_.-]+)(\s+)([A-Za-z][A-Za-z-]*)(?=\s|$)")
+# sudo with its options, some of which take a value: sudo -E -u root apt ...
+SUDO = r"sudo\s+(?:(?:-[CDghpRrTtUu]\s*[^\s-]\S*|--?[A-Za-z][\w-]*(?:=\S+)?|[A-Za-z_]\w*=\S*)\s+)*(?=[A-Za-z])"
+_FIRST_TWO = re.compile(r"^(\s*(?:[A-Za-z_]\w*=\S*\s+)*(?:" + SUDO + r")?)([A-Za-z0-9_.-]+)(\s+)([A-Za-z][A-Za-z-]*)(?=\s|$)")
 CUTOFF = 0.75
 
 

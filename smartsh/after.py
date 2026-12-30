@@ -32,7 +32,7 @@ def meaning_of(line: str, code: int, folder: str) -> tuple[str, str]:
     words = line.split()
     if code in _TELLING:
         return explain_failure(line, code, folder), ""
-    if code < 124 and any(w in SUBCOMMANDS for w in words[:3]):
+    if code < 124 and any(w in SUBCOMMANDS for w in words[:6]):
         text = explain_failure(line, code, folder)
         meant = text.partition("Did you mean: ")[2]
         if meant and meant != line:

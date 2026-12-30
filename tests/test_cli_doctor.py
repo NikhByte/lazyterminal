@@ -130,6 +130,13 @@ class TimeLimitTests(unittest.TestCase):
             self.assertIn("time limit", explain_failure(line, 124))
 
 
+class PrefixTests(unittest.TestCase):
+    def test_what_stands_before_the_command_does_not_matter(self) -> None:
+        for before in ("", "sudo ", "sudo -u root ", "X=1 ", "A=b sudo -n "):
+            self.assertIn(f"Did you mean: {before}git status", explain_failure(f"{before}git stauts", 1))
+            self.assertIn("No matches", explain_failure(f"{before}grep a b", 1))
+
+
 if __name__ == "__main__":
     unittest.main()
 
