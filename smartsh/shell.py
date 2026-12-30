@@ -28,7 +28,7 @@ from .errors import explain_error_output
 from .explain import explain_failure
 from .preview import preview
 from .project import ProjectCache
-from . import dirs, fixes, header, history, howto, leaks, look, moves, notice, runner, saved, search, stats, trash
+from . import complete, dirs, fixes, header, history, howto, leaks, look, moves, notice, runner, saved, search, stats, trash
 from . import prompt as glass_prompt
 from .defaults import BUILTINS, COMMAND_HINTS, DEFAULT_SENSITIVE_PATTERNS, EVERYDAY
 from .flags import MAX_LENGTH, explain_flags
@@ -84,6 +84,14 @@ class SmartCompleter(Completer):
 
     def get_completions(self, document, complete_event):
         typed = document.text_before_cursor
+        words, last = complete.split_last(typed)
+        whole_lines = words and words[0] in {"npm", "pnpm", "yarn", "bun", "make"}  # npm run dev, make test
+        if words and not whole_lines and (last or words[0] not in SUBCOMMANDS):  # `git ` alone: what you use here
+            found, length = complete.after_first_word(typed)
+            for text, note in found:
+                yield Completion(text, start_position=-length, display=os.path.basename(text.rstrip("/")) or text, display_meta=note)
+            if found:
+                return
         suggestions = self.shell.rank_candidates(typed.strip())
         replace_len = len(typed)  # all of it, trailing space included: "git " + "git status" is one command
         for suggestion in suggestions:
