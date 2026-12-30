@@ -3,6 +3,7 @@ from __future__ import annotations
 import unittest
 
 from smartsh.integration import _is_risky
+from smartsh.safety import pipe_end, risk_reason, split_commands
 
 try:
     from smartsh.shell import SmartShell
@@ -28,6 +29,18 @@ class DangerousSudoTests(unittest.TestCase):
         self.assertTrue(shell._is_dangerous("sudo  sudo rm -rf /"))
         self.assertTrue(shell._is_dangerous("rm -rf /"))
         self.assertFalse(shell._is_dangerous("sudo ls -la"))
+
+
+class PastedLinesTests(unittest.TestCase):
+    def test_every_line_is_looked_at(self) -> None:
+        for line in ("echo a\nrm -rf ~", "echo a &&\nrm -rf ~", "# don't\nrm -rf ~", "rm -rf \\\n ~", "echo a;\n\nsudo rm x"):
+            self.assertTrue(risk_reason(line), line)
+        for line in ("echo 'a\nrm -rf ~'", "echo a\nls", "git commit -m 'a\n\nb'"):
+            self.assertIsNone(risk_reason(line), line)
+
+    def test_the_words(self) -> None:
+        self.assertEqual(split_commands("echo 'a\nb' |\n wc\nls"), [["echo", "a\nb"], ["wc"], ["ls"]])
+        self.assertEqual(pipe_end("cat a |\ngrep b"), ["grep", "b"])
 
 
 if __name__ == "__main__":

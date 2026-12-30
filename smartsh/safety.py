@@ -12,6 +12,7 @@ import shlex
 from .defaults import DANGEROUS_PREFIXES
 
 _SEPARATORS = re.compile(r"^[;&|()]+$")
+_ENDS_LINE = re.compile(r"^(?=.*\n)[;&|()<>\n]+$", re.DOTALL)
 _ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 _SUDO_WITH_VALUE = {"-u", "-g", "-h", "-p", "-C", "-T", "--user", "--group"}
 # git options before the subcommand that take a value: git -C dir push --force
@@ -21,12 +22,13 @@ _GIT_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree"}
 def _words(line: str) -> list[str]:
     """Words and separators; quotes are respected."""
     try:
-        lexer = shlex.shlex(line, posix=True, punctuation_chars=True)
-        lexer.whitespace_split = True
+        lexer = shlex.shlex(line.replace("\\\n", ""), posix=True, punctuation_chars="();<>|&\n")
+        lexer.whitespace, lexer.whitespace_split = " \t\r", True
         lexer.commenters = ""
-        return list(lexer)
+        # a new line ends a command like ; does, unless the line before it goes on
+        return [(w.replace("\n", "") or ";") if _ENDS_LINE.match(w) else w for w in lexer]
     except ValueError:  # an open quote: fall back to plain words
-        return line.split()
+        return line.replace("\n", " ; ").split()
 
 
 def split_commands(line: str) -> list[list[str]]:
