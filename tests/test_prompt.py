@@ -156,6 +156,19 @@ class CardTests(unittest.TestCase):
         with redirect_stdout(io.StringIO()):
             self.assertEqual(look.card(self.ROWS[1:], "warm"), ["  This may help: npm install"])
 
+    def test_colours_stay_on_their_words(self) -> None:
+        class Terminal(io.StringIO):
+            def isatty(self) -> bool:
+                return True
+
+        rows = [[("", "  " + "go " * 30), ("accent", "HERE"), ("", " go" * 20)], [("", "x" * 90), ("accent", "HERE")]]
+        for columns in range(32, 90):
+            with patch("shutil.get_terminal_size", return_value=os.terminal_size((columns, 30))), redirect_stdout(Terminal()):
+                lines = look.card(rows, "warm", "２ｓ")
+            amber = re.findall(r"38;2;242;180;92[^m]*m([^\x1b]*)", "".join(lines))
+            self.assertEqual("".join(amber).replace(" ", ""), "HEREHERE", columns)
+            self.assertEqual({get_cwidth(re.sub(r"\x1b\[[\d;]*m", "", line)) for line in lines}, {columns - 1})
+
     def test_in_the_shell(self) -> None:
         with tempfile.TemporaryDirectory() as tmp, create_pipe_input() as pipe, create_app_session(input=pipe, output=DummyOutput()):
             with patch.object(shell_mod, "HISTORY_PATH", Path(tmp) / "history"):

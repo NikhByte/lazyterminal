@@ -123,7 +123,7 @@ def card(rows: list[list[tuple[str, str]]], theme: str, right: str = "") -> list
     colours = {"": GLASS_INK, "bold": GLASS_INK, "dim": GLASS_DIM, "bad": _WARM["bad"], "accent": _WARM["accent"], "good": _WARM["good"]}
     out = []
     for n, row in enumerate(rows):
-        room = width - 2 - (len(right) + 2 if right and n == 0 else 0)
+        room = width - 2 - (get_cwidth(right) + 2 if right and n == 0 else 0)
         whole = "".join(text for _, text in row)
         roles = [role for role, text in row for _ in text]
         indent = "  "
@@ -139,7 +139,7 @@ def card(rows: list[list[tuple[str, str]]], theme: str, right: str = "") -> list
             cells = [("", " "), *cells]
             used = sum(get_cwidth(ch) for _, ch in cells)
             tail = right if n == 0 and m == 0 else ""
-            cells += [("", " ")] * max(0, width - used - len(tail) - bool(tail)) + [("dim", ch) for ch in tail] + [("", " ")] * bool(tail)
+            cells += [("", " ")] * max(0, width - used - get_cwidth(tail) - bool(tail)) + [("dim", ch) for ch in tail] + [("", " ")] * bool(tail)
             line, last, place = "", None, 0
             for role, ch in cells:
                 r, g, b = (int(colours[role][i : i + 2], 16) for i in (1, 3, 5))
@@ -150,7 +150,7 @@ def card(rows: list[list[tuple[str, str]]], theme: str, right: str = "") -> list
                 line += ch
                 place += get_cwidth(ch)
             out.append(line + "\x1b[0m")
-            at += len(text.strip())
+            at += len(text.strip() if m else text)
     return out
 
 
