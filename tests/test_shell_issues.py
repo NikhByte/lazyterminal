@@ -80,6 +80,14 @@ class QuietTests(ShellCase):
         self.assertEqual(clocks(), 0)
 
 
+class LimitTests(ShellCase):
+    def test_what_does_not_last_is_said_once(self) -> None:
+        with patch.object(shell_mod.runner, "run", return_value=(0, "")):
+            text = self.type("export A=1", "source x", "ls")
+        self.assertEqual(text.count("no effect on the next one"), 1)
+        self.assertIn("`export`", text)
+
+
 class SecretTests(ShellCase):
     def test_a_word_alone_is_no_secret(self) -> None:
         for line in ("git grep password", "cat token_notes.txt", "git log -S secret", "echo $TOKEN", "deploy --token $TOKEN",

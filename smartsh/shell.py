@@ -57,6 +57,10 @@ WELCOME = """Welcome to smartsh. Three things to know:
 _NEEDS_A_SHELL = re.compile(r"[;&|<>$`(){}*?\[\n]")  # more than a plain `cd folder`
 
 
+# these change the shell that runs them, which is gone after the line
+_LASTS_ONE_LINE = {"export", "alias", "source", ".", "set", "unset", "shopt", "setopt", "fg", "bg", "jobs", "conda", "nvm", "deactivate"}
+
+
 def _open_quote(line: str) -> bool:
     try:
         shlex.split(line)
@@ -119,7 +123,7 @@ class SmartShell:
     def __init__(self, overrides: dict | None = None) -> None:
         self.overrides = dict(overrides or {})
         self.fix_tracker = fixes.FixTracker()
-        self.shown_warnings: set[tuple[str, str]] = set()  # folder and kind, once per session
+        self.shown_warnings: set = set()  # folder and kind, once per session
         self.next_line = ""  # put on the next prompt, for editing
         self.waiting = ""  # a fix, shown as grey text on the next prompt
         self.theme = look.TERMINAL
@@ -720,6 +724,11 @@ class SmartShell:
         if self.cfg.get("project_checks_enabled", True):
             for warning in find_warnings(line, os.getcwd(), self.shown_warnings):
                 print(f"Heads up: {warning}")
+
+        if parts[0] in _LASTS_ONE_LINE and "forgotten" not in self.shown_warnings:
+            self.shown_warnings.add("forgotten")
+            print(f"Note: every line here runs in a new shell, so `{parts[0]}` has no effect on the next one. "
+                  "In bash, zsh or fish, `eval \"$(smartsh init bash)\"` gives you smartsh's help without that limit.")
 
         shell = next((s for s in (os.environ.get("SHELL"), "/bin/bash") if s and shutil.which(s)), "/bin/sh")
         change = moves.begin(line) if self.cfg.get("undo_enabled", True) else None
