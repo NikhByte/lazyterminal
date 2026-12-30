@@ -6,9 +6,10 @@ import json
 import os
 import tempfile
 import unittest
+from datetime import date
 from pathlib import Path
 
-from smartsh import dirs
+from smartsh import dirs, stats
 
 
 class DamagedCase(unittest.TestCase):
@@ -30,6 +31,18 @@ class DirsTests(DamagedCase):
             self.assertEqual(dirs.find_folder([os.path.basename(here)], cwd="/", path=self.file), here)
             dirs.add_folder(here, self.file)
             self.assertEqual(json.loads(self.file.read_text())["folders"][here]["count"], 1)
+
+
+class StatsTests(DamagedCase):
+    def test_counts_that_are_no_numbers(self) -> None:
+        today = date.today().isoformat()
+        self.write({"days": {today: {"fixed": 5, "failed": {"make": "x", "npm": 2}}}})
+        stats.record("fixed", "gti -> git", {}, self.file)
+        stats.record("failed", "make", {}, self.file)
+        found = stats.totals(7, self.file)
+        self.assertEqual((found["fixed"]["gti -> git"], found["failed"]["make"], found["failed"]["npm"]), (1, 1, 2))
+        self.write({"days": {today: {"failed": {"make": "x"}}}})
+        self.assertIn("Your last 7 days", stats.report(7, self.file))
 
 
 if __name__ == "__main__":

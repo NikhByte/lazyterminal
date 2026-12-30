@@ -11,7 +11,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from .safety import split_commands, strip_prefixes
-from .storage import DATA_DIR, read_json, update_json
+from .storage import DATA_DIR, number, read_json, update_json
 from .subcommands import SUBCOMMANDS
 
 STATS_PATH = DATA_DIR / "stats.json"
@@ -51,8 +51,10 @@ def record(kind: str, name: str, cfg: dict | None = None, path: Path | None = No
         days = data.get("days") if isinstance(data.get("days"), dict) else {}
         oldest = (date.today() - timedelta(days=KEEP_DAYS)).isoformat()
         days = {day: value for day, value in days.items() if day >= oldest and isinstance(value, dict)}
-        counts = days.setdefault(date.today().isoformat(), {}).setdefault(kind, {})
-        counts[name] = int(counts.get(name, 0)) + 1
+        today = days.setdefault(date.today().isoformat(), {})
+        if not isinstance(today.get(kind), dict):
+            today[kind] = {}
+        today[kind][name] = int(number(today[kind].get(name))) + 1
         data["days"] = days
 
     update_json(path or STATS_PATH, change)
@@ -66,7 +68,7 @@ def totals(days: int = 7, path: Path | None = None) -> dict[str, Counter]:
         if day >= since and isinstance(kinds, dict):
             for kind, counter in result.items():
                 if isinstance(kinds.get(kind), dict):
-                    counter.update(kinds[kind])
+                    counter.update({name: int(number(n)) for name, n in kinds[kind].items()})
     return result
 
 
