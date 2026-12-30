@@ -19,6 +19,12 @@ MAX_BYTES = 5_000_000
 MAX_NEW_FILES = 200
 _CHANGES_PLACE = {"cd", "pushd", "popd", "eval", "source", "."}
 
+# options of git commit whose value is the next word
+_WITH_VALUE = {
+    "--message", "--file", "--author", "--date", "--template", "--cleanup", "--reuse-message", "--reedit-message", "--fixup", "--squash",
+    "--trailer", "--pathspec-from-file",
+}
+
 _PRIVATE_KEY = re.compile(r"-----BEGIN (?:[A-Z]+ )*PRIVATE KEY")
 _WRITTEN_OUT = re.compile(  # password = "...", and "api_key": "..."
     r"(?i)(?:^|[^a-z])(?:\w*[_-])?(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key)[\"']?\s*(?:=>|:=|=|:)\s*[\"']([^\"'\s]{8,})[\"']"
@@ -70,8 +76,23 @@ def _added_lines(diff: str) -> list[tuple[str, int, str]]:
     return found
 
 
-def _what_goes_in(line: str) -> tuple[bool, bool, list[str]] | None:
-    """(commits, takes all changed files, paths of a `git add` before it). None when this is no plain commit here."""
+def _committed_paths(words: list[str]) -> list[str]:
+    """The files that `git commit [options] FILE ...` names itself."""
+    paths, i = [], 0
+    while i < len(words):
+        word = words[i]
+        if word == "--":
+            return paths + words[i + 1 :]
+        if not word.startswith("-"):
+            paths.append(word)
+        elif word in _WITH_VALUE or re.match(r"-[a-z]*[mFCct]$", word):
+            i += 1
+        i += 1
+    return paths
+
+
+def _what_goes_in(line: str) -> tuple[list[str], bool, list[str]] | None:
+    """(files named by the commit, takes all changed files, paths of a `git add` before it). None when this is no plain commit here."""
     added: list[str] = []
     for typed in split_commands(line):
         words, _ = strip_prefixes(typed)
@@ -88,7 +109,7 @@ def _what_goes_in(line: str) -> tuple[bool, bool, list[str]] | None:
             if "--dry-run" in words or "--help" in words:
                 return None
             short = "".join(w[1:].split("m")[0] for w in words[2:] if re.match(r"-[a-z]+$", w))
-            return True, "a" in short or "--all" in words, added
+            return _committed_paths(words[2:]), "a" in short or "--all" in words, added
     return None
 
 
@@ -97,15 +118,15 @@ def find(line: str, folder: str) -> list[str]:
     plan = _what_goes_in(line)
     if not plan:
         return []
-    _, everything, paths = plan
+    named, everything, paths = plan
     deadline = time.monotonic() + TIME_LIMIT
     options = ["-U0", "--no-color", "--no-ext-diff", "--no-textconv", "--diff-filter=d"]
     lines = _added_lines(_git(["diff", "--cached", *options], folder, deadline))
     names = _git(["diff", "--cached", "--name-only", "--diff-filter=A", "-z"], folder, deadline).split("\0")
     if everything:
         lines += _added_lines(_git(["diff", *options], folder, deadline))
-    elif paths:
-        lines += _added_lines(_git(["diff", *options, "--", *paths], folder, deadline))
+    elif paths or named:
+        lines += _added_lines(_git(["diff", *options, "--", *paths, *named], folder, deadline))
     if paths:
         for name in _git(["ls-files", "--others", "--exclude-standard", "-z", "--", *paths], folder, deadline).split("\0")[:MAX_NEW_FILES]:
             names.append(name)

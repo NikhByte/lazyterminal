@@ -92,6 +92,12 @@ class LeakTests(unittest.TestCase):
             self.assertEqual(ran.call_count, runs)
             self.assertEqual("a.py:1 holds" in out.getvalue(), enabled)
 
+    def test_files_named_by_the_commit(self) -> None:
+        self.write("app.py", f"one\nkey = {AWS}\n")
+        for line in ("git commit app.py -m x", "git commit -m x app.py", "git commit -m x -- app.py", "git commit --author me -m x app.py"):
+            self.assertEqual(leaks.find(line, str(self.dir)), ["app.py:2 holds an access key or token"], line)
+        self.assertEqual(leaks.find("git commit -m app.py", str(self.dir)), [])
+
 
 if __name__ == "__main__":
     unittest.main()
