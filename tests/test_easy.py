@@ -102,6 +102,10 @@ class ExplainCommandTests(unittest.TestCase):
             self.assertIn(part, text)
         self.assertIsNone(explain_command("echo 'open"))
 
+    def test_a_2_that_is_printed(self) -> None:
+        self.assertIn("  saves the output in f, replacing what was there", explain_command("echo 2 > f"))
+        self.assertIn("  saves the error messages in f", explain_command("make 2>f"))
+
     def test_errors_are_not_taken_for_commands(self) -> None:
         self.assertTrue(looks_like_command("sudo tar -xzvf a.tgz"))
         for text in ("npm ERR! something", "error: nothing", "rm: cannot do it"):

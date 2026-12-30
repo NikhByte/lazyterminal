@@ -47,7 +47,7 @@ def _pieces(line: str) -> list[tuple[str, list[str], list[str]]] | None:
             pieces.append((token, [], []))
         elif set(token) <= set("<>&"):
             target = tokens[i + 1] if i + 1 < len(tokens) else ""
-            number = words.pop() if words and words[-1] in {"1", "2"} else ""
+            number = words.pop() if words and words[-1] in {"1", "2"} and words[-1] + token in line else ""
             i += 1
             if token == ">&" and target in {"1", "2"}:
                 redirects.append("sends the error messages to the same place as the output" if target == "1" else
