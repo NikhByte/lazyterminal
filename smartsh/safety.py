@@ -182,7 +182,7 @@ def _command_reason(words: list[str]) -> str | None:
         return "dd overwrites its target without asking"
 
     line = " ".join([cmd, *args]).lower()
-    if any(line.startswith(prefix) for prefix in DANGEROUS_PREFIXES):
+    if any(re.match(re.escape(prefix) + r"(?![\w-])", line) for prefix in DANGEROUS_PREFIXES):
         return "this can delete data or stop the machine"
     return None
 
