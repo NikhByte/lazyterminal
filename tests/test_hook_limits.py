@@ -27,6 +27,13 @@ class HookTests(unittest.TestCase):
                 said = [line for line in self.run_in(shell, script) if line.startswith("said")]
                 self.assertEqual(said, ["said 0"] * len(ANSWERS) + ["said 1"] * len(FAILURES))
 
+    def test_nothing_stray_beside_what_a_terminal_put_in_ps0(self) -> None:
+        for before in (r"\e]133;C\e\\", r"\e]133;C\e\\\r", ""):
+            script = f"PS0='{before}'\n" + "\n".join(SNIPPETS["bash"]) * 2 + "\nshown=\"${PS0@P}\"; printf '<%s>' \"$shown\"\n"
+            done = subprocess.run(["bash", "--norc", "--noprofile", "-c", "[ \"${BASH_VERSINFO[0]}${BASH_VERSINFO[1]}\" -ge 44 ] || { echo '<old>'; exit; }\n" + script], capture_output=True, text=True, timeout=30)
+            self.assertNotIn("smartsh", done.stdout, before)
+            self.assertIn(">", done.stdout, done.stderr)
+
     def test_both_forms_of_your_own_right_arrow_come_back(self) -> None:
         version = subprocess.run(["bash", "-c", "echo ${BASH_VERSINFO[0]}"], capture_output=True, text=True).stdout.strip()
         if not version.isdigit() or int(version) < 4:
