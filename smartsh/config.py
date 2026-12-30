@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import shutil
 import sys
 from copy import deepcopy
@@ -11,7 +12,7 @@ from pathlib import Path
 from typing import Callable
 
 from .defaults import COMMON_COMMANDS, DEFAULT_SENSITIVE_PATTERNS, DEFAULT_TYPO_MAP
-from .storage import update_json
+from .storage import read_json, update_json
 
 CONFIG_DIR = Path.home() / ".config" / "smartsh"
 CONFIG_PATH = CONFIG_DIR / "config.json"
@@ -113,12 +114,14 @@ def change_config(change: Callable[[dict], None]) -> dict:
         data.update(merged)
         result.update(merged)
 
-    update_json(CONFIG_PATH, apply)
+    if not update_json(CONFIG_PATH, apply):  # nothing can be written there: go on without
+        result = _merge_with_defaults(read_json(CONFIG_PATH))
+        change(result)
     return _checked(result)
 
 
 def ensure_config() -> dict:
-    if not CONFIG_PATH.exists():
+    if not os.path.exists(CONFIG_PATH):
         return change_config(lambda cfg: None)
     return load_config()
 
@@ -128,9 +131,9 @@ def keep_broken() -> None:
     try:
         if isinstance(json.loads(CONFIG_PATH.read_text(encoding="utf-8")), dict):
             return
-    except OSError:
+    except FileNotFoundError:
         return
-    except ValueError:
+    except ValueError:  # any other error stops the writing
         pass
     copy = CONFIG_PATH.with_name(CONFIG_PATH.name + ".broken")
     shutil.copyfile(CONFIG_PATH, copy)

@@ -78,6 +78,23 @@ class WrongValueTests(ConfigCase):
         self.assertEqual(json.loads(self.path.read_text())["autocorrect_threshold"], "high")
 
 
+class CannotWriteTests(ConfigCase):
+    def test_everything_goes_on_with_the_defaults(self) -> None:
+        self.path.parent.parent.write_text("a file where the folder should be")
+        cfg, _ = self.load()
+        self.assertEqual(cfg, config.default_config())
+        err = io.StringIO()
+        with redirect_stderr(err), redirect_stdout(io.StringIO()):
+            self.assertEqual(settings.set_main(["stats_enabled", "off"]), 1)
+        self.assertIn("could not write", err.getvalue())
+
+    def test_a_program_in_a_home_that_does_not_exist(self) -> None:
+        env = {**os.environ, "HOME": "/dev/null/nohome", "PYTHONPATH": str(Path(config.__file__).parent.parent)}
+        line = [sys.executable, "-m", "smartsh.cli", "fix", "--", "sl", "-a"]
+        done = subprocess.run(line, env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL, check=False)
+        self.assertEqual((done.returncode, done.stdout.strip()), (0, "ls -a"), done.stderr)
+
+
 class SeveralTerminalsTests(ConfigCase):
     def test_no_setting_is_lost(self) -> None:
         self.write('{"typo_map": {"mine": "ls"}}')

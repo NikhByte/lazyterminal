@@ -5,6 +5,7 @@ from __future__ import annotations
 import sys
 
 from . import config
+from .storage import read_json
 
 # the on/off keys of config.json, in the order they are listed
 SWITCHES = {
@@ -36,8 +37,14 @@ SWITCHES = {
 VALUES = {"on": True, "off": False}
 
 
-def store(name: str, value: object) -> None:
+def store(name: str, value: object) -> bool:
     config.change_config(lambda cfg: cfg.update({name: value}))
+    return read_json(config.CONFIG_PATH).get(name) == value
+
+
+def _not_written() -> int:
+    print(f"smartsh: could not write {config.CONFIG_PATH}", file=sys.stderr)
+    return 1
 
 
 def theme_main(args: list[str]) -> int:
@@ -52,7 +59,8 @@ def theme_main(args: list[str]) -> int:
     if len(args) != 1 or args[0] not in NAMES:
         print(f"usage: smartsh theme {'|'.join(NAMES)}", file=sys.stderr)
         return 2
-    store("theme", args[0])
+    if not store("theme", args[0]):
+        return _not_written()
     print(f"Theme: {args[0]}")
     if args[0] == WARM and not can_be_warm():
         print("This terminal is not known to let a program set its colours, so its own are used here.")
@@ -73,6 +81,7 @@ def set_main(args: list[str]) -> int:
             print(f"usage: smartsh set {args[0]} on|off", file=sys.stderr)
         return 2
     name, value = args[0], args[1].lower()
-    store(name, VALUES[value])
+    if not store(name, VALUES[value]):
+        return _not_written()
     print(f"Turned {value}: {SWITCHES[name]} ({name})")
     return 0

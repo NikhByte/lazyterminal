@@ -81,7 +81,10 @@ class PrivateHistory(FileHistory):
 
     def store_string(self, string: str) -> None:
         if not self._is_sensitive(string):
-            super().store_string(string)
+            try:
+                super().store_string(string)
+            except OSError:  # it cannot be written; the up arrow still knows it
+                pass
 
 
 class SmartCompleter(Completer):
@@ -139,7 +142,10 @@ class SmartShell:
         self.open_failure: tuple[str, int, str, str] | None = None  # the latest one that did not work since
         self.previous_folder: str | None = None  # for `cd -`
         self.cfg = {**ensure_config(), **self.overrides}
-        HISTORY_PATH.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            HISTORY_PATH.parent.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            pass
         self.learning_store = PersonalizationStore(
             LEARNING_PATH,
             decay_days=float(self.cfg.get("learning_decay_days", 30)),
