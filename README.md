@@ -28,7 +28,7 @@ same program under a second name.
 
 ## Two ways to use it
 
-**1. Inside your normal terminal.** Nothing to switch. Add one line to `~/.bashrc` (or `~/.zshrc`):
+**1. Inside your normal terminal. This is the one for daily work.** Nothing to switch. Add one line to `~/.bashrc` (or `~/.zshrc`):
 
 ```bash
 eval "$(smartsh init bash)"   # or: eval "$(smartsh init zsh)"
@@ -41,6 +41,10 @@ most that matches "api".
 
 **2. As its own shell.** Run `smartsh`. You also get suggestions as you type (`Ctrl+Space`),
 ghost text from your history, a hint for the command you are typing, and folder-typo fixing for `cd`.
+
+It is a command runner, not a full shell: every line runs in a new one. So `export`, `alias`, `source` (also for a
+Python venv) and background jobs do not last until the next line, and aliases from `~/.bashrc` are missing. Only
+the folder is kept. smartsh says so the first time you try.
 
 ## How it compares
 
