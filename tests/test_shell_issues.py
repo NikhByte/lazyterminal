@@ -31,7 +31,7 @@ class ShellCase(unittest.TestCase):
         self.shell = self.make()
 
     def make(self, **settings) -> "shell_mod.SmartShell":
-        off = {"learning_enabled": False, "stats_enabled": False, "fix_memory_enabled": False, "folder_jump_enabled": False}
+        off = {"learning_enabled": False, "stats_enabled": False, "fix_memory_enabled": False, "folder_jump_enabled": False, "header_enabled": False}
         return shell_mod.SmartShell(overrides={**off, **settings})
 
     def type(self, *lines: str) -> str:
@@ -58,6 +58,26 @@ class TypingTests(ShellCase):
         for code, red in ((130, False), (1, True), (0, False)):
             self.shell._finished("x", code)
             self.assertEqual(arrow() != fine, red, code)
+
+
+class QuietTests(ShellCase):
+    def test_no_message_that_says_nothing(self) -> None:
+        for code, asked, said in ((1, False, False), (1, True, True), (137, False, True)):
+            self.shell._finished("mytool run", code)
+            with redirect_stdout(io.StringIO()) as out:
+                self.shell._explain_last(asked)
+            self.assertEqual(bool(out.getvalue().strip()), said, (code, asked))
+        self.assertEqual([self.shell._short_command_explanation(line) for line in ("", "mytool run")], ["", ""])
+
+    def test_one_clock_is_enough(self) -> None:
+        def clocks() -> int:
+            with patch("shutil.get_terminal_size", return_value=os.terminal_size((200, 30))):
+                return sum(bool(re.search(r"\d\d:\d\d", text)) for _, text in self.shell._prompt())
+
+        self.shell.theme = "warm"
+        self.assertEqual(clocks(), 1)
+        self.shell.cfg["header_enabled"] = True
+        self.assertEqual(clocks(), 0)
 
 
 class SecretTests(ShellCase):

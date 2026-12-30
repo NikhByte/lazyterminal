@@ -227,7 +227,7 @@ class Screen:
             line, place = [], 0
             for style, text in row:
                 picked = "class:pick" in style
-                style = style.replace("class:pick", "bold" if picked and "accent" not in style and "dim" not in style else "").replace("class:dim", "class:glass-dim")
+                style = style.replace("class:pick", "bold" if picked and "accent" not in style and "dim" not in style else "").replace("class:dim", look.GLASS_INK if picked else "class:glass-dim")
                 for ch in text:
                     behind = look.glass(place / width, "top" if picked else "middle")
                     line.append((f"{'' if 'class:' in style else look.GLASS_INK} {style} bg:{behind}", ch))

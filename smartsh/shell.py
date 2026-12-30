@@ -292,6 +292,8 @@ class SmartShell:
             return [("class:accent", self._folder()), ("class:bad" if failed else "", f" {look.arrow()} ")]
         shapes = glass_prompt.has_shapes()
         pieces = self.facts.pieces(os.getcwd(), shutil.get_terminal_size().columns, shapes)
+        if self.cfg.get("header_enabled", False) and len(pieces) > 1 and re.fullmatch(r"\d\d:\d\d", pieces[-1]):
+            pieces.pop()  # the status bar has a clock
         return glass_prompt.draw(pieces, failed, shapes)
 
     def _on_glass(self) -> bool:
@@ -308,14 +310,14 @@ class SmartShell:
     def _short_command_explanation(self, line: str) -> str:
         stripped = line.strip()
         if not stripped:
-            return "type command to run"
+            return ""
 
         try:
             parts = shlex.split(stripped)
         except ValueError:
             parts = stripped.split()
         if not parts:
-            return "type command to run"
+            return ""
 
         first = parts[0]
         second = parts[1] if len(parts) > 1 else ""
@@ -343,7 +345,7 @@ class SmartShell:
             return COMMAND_HINTS[pair]
         if first in COMMAND_HINTS:
             return COMMAND_HINTS[first]
-        return "run shell command"
+        return ""  # nothing to say is better than a filler
 
     def _plain_english_error(self, line: str, returncode: int, folder: str | None = None) -> str:
         return explain_failure(line, returncode, cwd=folder or os.getcwd())
@@ -523,7 +525,7 @@ class SmartShell:
         meaning = self._plain_english_error(line, code, folder)
         return found if found and "Did you mean" not in meaning else (meaning, "")
 
-    def _explain_last(self) -> None:
+    def _explain_last(self, asked: bool = False) -> None:
         if not self.last_failure:
             return
         line, _, folder, _ = self.last_failure
@@ -531,6 +533,9 @@ class SmartShell:
         rows = [[("bad", look.cross()), ("", f" {meaning}")]]
         meant = meaning.partition("Did you mean: ")[2]
         fix, worked = fixes.best_fix(line, folder, self._denylist()) if self.cfg.get("fix_memory_enabled", True) else ("", 0)
+        if not asked and not fix and not advice and meaning.startswith("Command failed with exit code"):
+            self.waiting = ""
+            return  # the red arrow says that already
         if advice and worked < 2:  # what worked here before beats general advice
             rows.append([("dim", f"  Try: {advice}")])
         if fix:
@@ -556,7 +561,7 @@ class SmartShell:
 
     def _why(self) -> None:
         if self.last_failure:
-            self._explain_last()
+            self._explain_last(asked=True)
         else:
             print("The last command succeeded, so there is nothing to explain.")
 
