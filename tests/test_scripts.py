@@ -34,5 +34,18 @@ class UninstallTests(ScriptCase):
         self.assertIn("~/.local/share/smartsh", done.stdout)
 
 
+
+class UpdateTests(ScriptCase):
+    def test_a_failed_update_leaves_the_old_version(self) -> None:
+        old = self.data / "venv" / "bin" / "smartsh"
+        old.parent.mkdir(parents=True)
+        old.write_text("old", encoding="utf-8")
+        for _ in range(2):
+            done = self.run_script("sh", str(ROOT / "get.sh"), LAZYTERMINAL_NO_PIPX="1", LAZYTERMINAL_SOURCE="/nonexistent", PIP_NO_INDEX="1")
+            self.assertNotEqual(done.returncode, 0)
+            self.assertEqual(old.read_text(encoding="utf-8"), "old")
+        self.assertEqual([p.name for p in self.data.iterdir()], ["venv"])
+
+
 if __name__ == "__main__":
     unittest.main()

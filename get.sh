@@ -25,10 +25,21 @@ install_with_pipx() {
   "$@" install --force "$SOURCE"
 }
 
+# The version that works now is kept until the new one is in place.
+put_back() {
+  if [ -d "$VENV_DIR.old" ]; then
+    rm -rf "$VENV_DIR"
+    mv "$VENV_DIR.old" "$VENV_DIR"
+  fi
+}
+
 install_with_venv() {
   say "pipx not found, so installing into a private environment: ${VENV_DIR}"
   mkdir -p "$DATA_DIR" "$BIN_DIR"
-  rm -rf "$VENV_DIR"
+  put_back  # left by an update that was cut off
+  trap put_back EXIT
+  trap 'exit 130' INT TERM
+  if [ -d "$VENV_DIR" ]; then mv "$VENV_DIR" "$VENV_DIR.old"; fi
   if ! python3 -m venv "$VENV_DIR" >/dev/null 2>&1; then
     rm -rf "$VENV_DIR"
     PYVER="$(python3 -c 'import sys; print(f"{sys.version_info[0]}.{sys.version_info[1]}")')"
@@ -36,6 +47,8 @@ install_with_venv() {
   fi
   "$VENV_DIR/bin/python" -m pip install --quiet --upgrade pip >/dev/null 2>&1 || true
   "$VENV_DIR/bin/python" -m pip install --quiet "$SOURCE" || die "could not install lazyterminal from $SOURCE"
+  rm -rf "$VENV_DIR.old"
+  trap - EXIT INT TERM
   ln -sf "$VENV_DIR/bin/smartsh" "$BIN_DIR/smartsh"
   ln -sf "$VENV_DIR/bin/lazyterminal" "$BIN_DIR/lazyterminal"
 
