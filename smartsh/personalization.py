@@ -59,7 +59,7 @@ def _make_usable(data: dict) -> None:
     data["commands"] = {cmd: entry for cmd, entry in data["commands"].items() if isinstance(entry, dict)}
 
 
-def _extract_base_command(line: str) -> str:
+def extract_base_command(line: str) -> str:
     stripped = line.strip()
     if not stripped:
         return ""
@@ -68,10 +68,6 @@ def _extract_base_command(line: str) -> str:
     except ValueError:
         parts = stripped.split()
     return parts[0] if parts else ""
-
-
-def extract_base_command(line: str) -> str:
-    return _extract_base_command(line)
 
 
 def is_sensitive_command(line: str, denylist_patterns: Iterable[str]) -> bool:
@@ -129,7 +125,7 @@ class PersonalizationStore:
         if not cmd:
             return
 
-        base = _extract_base_command(cmd)
+        base = extract_base_command(cmd)
         if not base:
             return
 
@@ -170,7 +166,7 @@ class PersonalizationStore:
 
     def learned_commands(self) -> list[str]:
         """Whole commands that worked before, as typed."""
-        return [cmd for cmd in self.data.get("commands", {}) if _extract_base_command(cmd) not in NOT_SUGGESTED]
+        return [cmd for cmd in self.data.get("commands", {}) if extract_base_command(cmd) not in NOT_SUGGESTED]
 
     def used_here(self, cwd: str, query: str = "", limit: int = 4) -> list[tuple[str, int]]:
         """Commands used in this folder that contain the query, most used first, with their counts."""
@@ -178,7 +174,7 @@ class PersonalizationStore:
         found = [
             (cmd, int(entry.get("cwd_counts", {}).get(cwd, 0)), entry.get("last_used") or "")
             for cmd, entry in self.data.get("commands", {}).items()
-            if q in cmd.lower() and _extract_base_command(cmd) not in NOT_SUGGESTED
+            if q in cmd.lower() and extract_base_command(cmd) not in NOT_SUGGESTED
         ]
         found = [item for item in found if item[1] > 0]
         found.sort(key=lambda item: item[2], reverse=True)

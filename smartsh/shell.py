@@ -818,7 +818,7 @@ class SmartShell:
                 self.breathe = False
                 bar = self.cfg.get("header_enabled", False)
                 line = self.session.prompt(
-                    self._prompt, rprompt=lambda: self._right_prompt(), default=ready, pre_run=self._at_the_prompt,
+                    self._prompt, rprompt=self._right_prompt, default=ready, pre_run=self._at_the_prompt,
                     bottom_toolbar=self._status_bar if bar else "", refresh_interval=1 if bar else 0,
                 ).strip()
                 if self.clear_with is not None:
