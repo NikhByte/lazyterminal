@@ -204,7 +204,11 @@ __smartsh_help() {
 __smartsh_bound="$(bind -p 2>/dev/null | command grep -m1 '^"\\e\[C":')"
 __smartsh_bound_o="$(bind -p 2>/dev/null | command grep -m1 '^"\\eOC":')"
 __smartsh_none=
-PS0="${PS0:-}"'${__smartsh_none:$((__smartsh_enter=1, 0))}'
+# in front: what a terminal put there may end in a backslash, which would spoil the $ after it
+case "${PS0:-}" in
+  *__smartsh_enter*) ;;
+  *) PS0='${__smartsh_none:$((__smartsh_enter=1, 0))}'"${PS0:-}" ;;
+esac
 case "${PROMPT_COMMAND:-}" in
   *__smartsh_after*) ;;
   *) PROMPT_COMMAND="__smartsh_after${PROMPT_COMMAND:+;$PROMPT_COMMAND}" ;;
