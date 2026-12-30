@@ -29,7 +29,7 @@ from .subcommands import fix_subcommand
 from . import fixes, stats
 
 BASH_SNIPPET = r'''# smartsh integration (bash)
-# Typo fixing needs bash 4 or newer (macOS ships bash 3.2, where only `why` is available).
+# Typo fixing needs bash 4 or newer (macOS ships bash 3.2, where only `why`, `how` and `j` work).
 if [ "${BASH_VERSINFO[0]:-0}" -ge 4 ]; then
   command_not_found_handle() {
     local fixed
