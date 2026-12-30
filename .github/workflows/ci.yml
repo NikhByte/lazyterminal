@@ -67,6 +67,13 @@ jobs:
           HOME="$H" LAZYTERMINAL_NO_PIPX=1 LAZYTERMINAL_SOURCE="$PWD" sh get.sh
           HOME="$H" "$H/.local/bin/smartsh" --version
           HOME="$H" "$H/.local/bin/smartsh" doctor || true
+      - name: Install from a clone, then remove it
+        run: |
+          H="$RUNNER_TEMP/clone-home"; mkdir -p "$H"
+          HOME="$H" ./install.sh
+          HOME="$H" "$H/.local/bin/smartsh" --version
+          HOME="$H" ./uninstall.sh
+          test ! -e "$H/.local/bin/smartsh"
 
   debian:
     runs-on: ubuntu-latest
