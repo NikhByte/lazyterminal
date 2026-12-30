@@ -43,6 +43,12 @@ class PastedLinesTests(unittest.TestCase):
         self.assertEqual(pipe_end("cat a |\ngrep b"), ["grep", "b"])
 
 
+class SudoOptionTests(unittest.TestCase):
+    def test_options_with_a_value(self) -> None:
+        for options in ("-u me", "-D /tmp", "-R /mnt", "-r role", "-t type", "--chdir /tmp", "--user=me", "-n -u me"):
+            self.assertTrue(risk_reason(f"sudo {options} rm x"), options)
+
+
 class BehindOtherWordsTests(unittest.TestCase):
     def test_the_command_behind_them_counts(self) -> None:
         for before in ("env X=1", "env -u A", "time", "time -p", "nohup", "nice -n 10", "timeout 5m", "timeout -s KILL 5", "{", "if true; then", "sudo env", "! "):

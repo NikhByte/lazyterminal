@@ -14,7 +14,10 @@ from .defaults import DANGEROUS_PREFIXES
 _SEPARATORS = re.compile(r"^[;&|()]+$")
 _ENDS_LINE = re.compile(r"^(?=.*\n)[;&|()<>\n]+$", re.DOTALL)
 _ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
-_SUDO_WITH_VALUE = {"-u", "-g", "-h", "-p", "-C", "-T", "--user", "--group"}
+_SUDO_WITH_VALUE = {
+    "-u", "-g", "-h", "-p", "-C", "-T", "-D", "-R", "-r", "-t", "-U", "--user", "--group", "--host", "--prompt", "--close-from",
+    "--command-timeout", "--chdir", "--chroot", "--role", "--type", "--other-user",
+}
 # git options before the subcommand that take a value: git -C dir push --force
 _GIT_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree"}
 
