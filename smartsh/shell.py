@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import os
 import re
 import shlex
@@ -21,7 +20,6 @@ from prompt_toolkit.filters import Condition
 from prompt_toolkit.history import FileHistory
 from prompt_toolkit.key_binding import KeyBindings
 from prompt_toolkit.shortcuts import confirm
-from prompt_toolkit.utils import get_cwidth
 
 from .autocorrect import is_guess, maybe_autocorrect
 from .checks import find_warnings, health
@@ -115,7 +113,7 @@ class SmartShell:
         self.next_line = ""  # put on the next prompt, for editing
         self.waiting = ""  # a fix, shown as grey text on the next prompt
         self.theme = look.TERMINAL
-        self.header = header.Header()
+        self.readings: header.Readings | None = None  # for the status bar
         self.facts = glass_prompt.Facts()
         self.breathe = False  # an empty line before the next prompt
         self.took = 0.0  # seconds, the last command
@@ -146,21 +144,13 @@ class SmartShell:
             key_bindings=self._key_bindings(),
             input_processors=[glass_prompt.Glass(lambda: glass_prompt.width_of(self._prompt()), self._on_glass)],
         )
-        self.session.default_buffer.on_text_changed += self._make_room
-        self.session.default_buffer.on_suggestion_set += self._make_room
 
     def _key_bindings(self) -> KeyBindings:
         kb = KeyBindings()
 
         @kb.add("c-space")
         def _(event) -> None:
-            self.header.hide()  # the menu needs the lines below
             event.app.current_buffer.start_completion(select_first=False)
-
-        @kb.add("tab", filter=Condition(lambda: self.header.size is not None and not get_app().current_buffer.complete_state))
-        def _(event) -> None:
-            self.header.hide()
-            event.app.current_buffer.start_completion(insert_common_part=True)
 
         @kb.add("c-l")
         def _(event) -> None:
@@ -492,11 +482,7 @@ class SmartShell:
             known = fixes.best_fix(line, folder, self._denylist())[0]
             fix = (line, known) if known and folder == os.getcwd() else None
         past = history.load(os.getcwd(), self._denylist(), self.learning_store.data_path)
-        self._show_header(search.ROWS_EXPLAINED + 4)
-        try:
-            self.next_line = search.open_search(search.Finder(os.getcwd(), self.cfg, past, fix), query, every_second=self.header.paint, prompt=self._prompt()) or typed
-        finally:
-            self.header.hide()
+        self.next_line = search.open_search(search.Finder(os.getcwd(), self.cfg, past, fix), query, prompt=self._prompt()) or typed
 
     def _history(self, query: str) -> None:
         if not self.cfg.get("history_search_enabled", True):
@@ -765,30 +751,15 @@ class SmartShell:
             look.undress(self.theme)
             self.theme = look.TERMINAL
 
-    def _show_header(self, room: int = 0) -> None:
-        if self.cfg.get("header_enabled", True):
-            self.header.show(self.theme, room)
-
-    async def _keep_header(self) -> None:
-        while self.header.size:
-            await asyncio.sleep(1)
-            self.header.paint()
-
-    def _make_room(self, _=None) -> None:
-        """The moment a line gets so long that the screen would scroll, the header goes away."""
-        buffer = self.session.default_buffer
-        line = f"{buffer.text}{buffer.suggestion.text if buffer.suggestion else ''}"
-        if "\n" in line or glass_prompt.width_of(self._prompt()) + get_cwidth(line) >= shutil.get_terminal_size().columns * header.SPARE:
-            self.header.hide()
+    def _status_bar(self) -> list[tuple[str, str]]:
+        self.readings = self.readings or header.Readings()
+        return header.toolbar(self.readings, shutil.get_terminal_size().columns, self.theme == look.WARM)
 
     def _at_the_prompt(self) -> None:
         if self.waiting and not self.session.default_buffer.text:
             self.session.default_buffer.suggestion = Suggestion(self.waiting)
-        self._make_room()
         if self._on_glass():
             self.facts.look_again(os.getcwd(), self.session.app.invalidate)
-        if self.header.size:
-            self.session.app.create_background_task(self._keep_header())
 
     def _loop(self) -> int:
         self._show_banner()
@@ -799,13 +770,11 @@ class SmartShell:
                 if self.breathe:
                     print()
                 self.breathe = False
-                self._show_header()
-                try:
-                    line = self.session.prompt(
-                        self._prompt, rprompt=lambda: self._right_prompt(), default=ready, pre_run=self._at_the_prompt,
-                    ).strip()
-                finally:
-                    self.header.hide()
+                bar = self.cfg.get("header_enabled", False)
+                line = self.session.prompt(
+                    self._prompt, rprompt=lambda: self._right_prompt(), default=ready, pre_run=self._at_the_prompt,
+                    bottom_toolbar=self._status_bar if bar else "", refresh_interval=1 if bar else 0,
+                ).strip()
                 if self.clear_with is not None:
                     self.next_line, self.clear_with = self.clear_with, None
                     self.session.app.erase_when_done = False
