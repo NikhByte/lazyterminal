@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from datetime import date
 from pathlib import Path
+from unittest.mock import patch
 
-from smartsh import dirs, stats
+from smartsh import dirs, stats, trash
 
 
 class DamagedCase(unittest.TestCase):
@@ -43,6 +46,24 @@ class StatsTests(DamagedCase):
         self.assertEqual((found["fixed"]["gti -> git"], found["failed"]["make"], found["failed"]["npm"]), (1, 1, 2))
         self.write({"days": {today: {"failed": {"make": "x"}}}})
         self.assertIn("Your last 7 days", stats.report(7, self.file))
+
+
+class TrashTests(DamagedCase):
+    def test_an_undo_list_with_broken_entries(self) -> None:
+        with patch.object(trash, "TRASH_DIR", self.dir / "trash"), redirect_stdout(io.StringIO()) as out:
+            (self.dir / "a").write_text("mine")
+            trash.move_to_trash([str(self.dir / "a")])
+            index = trash.index_path()
+            good = json.loads(index.read_text())["batches"][0]
+            broken = [{"items": [{"from": "/x"}]}, {"id": "1", "items": [{"from": "/x"}]}, {"id": "1", "kind": "mv", "items": ["x"]}, {"id": "1", "items": "x"}, 5]
+            index.write_text(json.dumps({"batches": [{**good, "when": "x"}, *broken]}))
+            self.assertEqual(trash.trash_main([]), 0)
+            self.assertEqual(trash.undo(), 0)
+            self.assertEqual((self.dir / "a").read_text(), "mine")
+            index.write_text(json.dumps({"batches": broken}))
+            trash.purge(30)
+            self.assertEqual(trash.undo(), 1)
+        self.assertIn("Restored", out.getvalue())
 
 
 if __name__ == "__main__":

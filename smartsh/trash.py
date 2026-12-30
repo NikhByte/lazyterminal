@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from .safety import split_commands, strip_prefixes
-from .storage import DATA_DIR, read_json, update_json
+from .storage import DATA_DIR, number, read_json, update_json
 
 TRASH_DIR = DATA_DIR / "trash"
 DAY = 86400.0
@@ -91,7 +91,15 @@ def index_path() -> Path:
 
 def batches(data: dict) -> list[dict]:
     stored = data.get("batches")
-    return [b for b in stored if isinstance(b, dict) and b.get("items")] if isinstance(stored, list) else []
+    return [b for b in stored if _is_whole(b)] if isinstance(stored, list) else []
+
+
+def _is_whole(batch: object) -> bool:
+    """False for an entry of a damaged list, that nothing can be done with."""
+    if not isinstance(batch, dict) or not batch.get("id") or not isinstance(batch.get("items"), list) or not batch["items"]:
+        return False
+    needed = ("source", "target") if batch.get("kind") in ("mv", "cp") else ("from", "name")
+    return all(isinstance(item, dict) and all(isinstance(item.get(key), str) for key in needed) for item in batch["items"])
 
 
 def move_to_trash(paths: list[str], undone: bool = False) -> tuple[list[str], list[str]]:
@@ -184,7 +192,7 @@ def purge(days: float) -> None:
     if days <= 0:
         return
     limit = time.time() - days * DAY
-    old = [b for b in batches(read_json(index_path())) if float(b.get("when", 0)) < limit]
+    old = [b for b in batches(read_json(index_path())) if number(b.get("when")) < limit]
     for batch in old:
         shutil.rmtree(TRASH_DIR / str(batch["id"]), ignore_errors=True)
         _replace(str(batch["id"]), [])
@@ -205,7 +213,7 @@ def trash_main(args: list[str]) -> int:
     if not known:
         print("The trash is empty.")
     for batch in reversed(known[-20:]):
-        when = time.strftime("%d %b %H:%M", time.localtime(float(batch.get("when", 0))))
+        when = time.strftime("%d %b %H:%M", time.localtime(number(batch.get("when"))))
         kind = batch.get("kind", "rm")
         names = [item["from"] if "from" in item else f"{item['source']} -> {item['target']}" for item in batch["items"]]
         print(f"  {when}  {kind:<6}  {', '.join(names[:3])}{f' and {len(names) - 3} more' if len(names) > 3 else ''}")
