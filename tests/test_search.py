@@ -4,7 +4,12 @@ from __future__ import annotations
 
 import io
 import os
+import pty
+import select
+import signal
+import sys
 import tempfile
+import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -191,6 +196,44 @@ class LookTests(SearchCase):
             text = out.getvalue()
             self.assertIn("\x1b]11;#1f1b18\x07", text)
             self.assertTrue(text.endswith("\x1b]110\x07\x1b]111\x07\x1b]112\x07"), how)
+
+    def test_programs_that_fill_the_window_get_your_colours(self) -> None:
+        class Terminal(io.StringIO):
+            def isatty(self) -> bool:
+                return True
+
+        with patch.dict(os.environ, VTE), patch.object(shell_mod, "HISTORY_PATH", self.dir / "history"):
+            shell = shell_mod.SmartShell()
+            shell.theme = "warm"
+            for line, back in (("vim x", True), ("sudo less x", True), ("git log", True), ("ls", False), ("git status", False)):
+                out = Terminal()
+                with patch.object(shell_mod.runner, "run_and_follow", side_effect=lambda *a: (out.write("RUN"), (0, "", ""))[1]), redirect_stdout(out):
+                    shell._run_external(line)
+                before, _, after = out.getvalue().partition("RUN")
+                self.assertEqual(("\x1b]111\x07" in before, "\x1b]11;#1f1b18\x07" in after), (back, back), line)
+
+    def test_a_stopped_shell_gives_the_colours_back(self) -> None:
+        code = "import os, sys; sys.path.insert(0, sys.argv[1]); from smartsh import shell; s = shell.SmartShell(); s.session.prompt = lambda *a, **k: __import__('time').sleep(20); s.run()"
+        for number in (signal.SIGTERM, signal.SIGHUP):
+            env = {**os.environ, **VTE, "HOME": str(self.dir)}
+            pid, fd = pty.fork()
+            if pid == 0:
+                os.execve(sys.executable, [sys.executable, "-c", code, str(Path(look.__file__).parents[1])], env)
+            seen, sent, end = b"", False, time.monotonic() + 20
+            while time.monotonic() < end:
+                if select.select([fd], [], [], 0.1)[0]:
+                    try:
+                        seen += os.read(fd, 4096)
+                    except OSError:
+                        break
+                elif not sent and b"]11;#1f1b18" in seen:
+                    os.kill(pid, number)
+                    sent = True
+                elif sent and b"]111" in seen:
+                    break
+            os.waitpid(pid, 0)
+            os.close(fd)
+            self.assertIn(b"\x1b]111\x07", seen, number)
 
     def test_text_is_readable(self) -> None:
         def light(colour: str) -> float:

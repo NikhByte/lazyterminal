@@ -319,7 +319,8 @@ The command still runs. Each warning is shown once per folder until you leave th
 
 While the `smartsh` shell is open it uses warm dark colours, and gives your terminal its own colours back when you
 leave. This works in GNOME Terminal, kitty, Ghostty, Konsole, Alacritty, WezTerm, iTerm2 and VS Code. Elsewhere, in tmux, or
-with `NO_COLOR` set, your own colours are used. `smartsh theme terminal` always uses your own.
+with `NO_COLOR` set, your own colours are used. Editors, pagers and other programs that fill the
+window (`vim`, `less`, `htop`, `ssh`) get your own colours while they run. `smartsh theme terminal` always uses your own.
 
 ### Searching past commands
 
