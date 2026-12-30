@@ -56,6 +56,14 @@ WELCOME = """Welcome to smartsh. Three things to know:
 _NEEDS_A_SHELL = re.compile(r"[;&|<>$`(){}*?\[\n]")  # more than a plain `cd folder`
 
 
+def _open_quote(line: str) -> bool:
+    try:
+        shlex.split(line)
+    except ValueError:
+        return True
+    return False
+
+
 class PrivateHistory(FileHistory):
     """Line history that never writes a sensitive-looking line to disk.
 
@@ -651,11 +659,14 @@ class SmartShell:
         return difflib.get_close_matches(needle, candidates, n=5, cutoff=0.5)
 
     def _run_external(self, line: str) -> bool:
-        parts = shlex.split(line)
+        try:
+            parts = shlex.split(line)
+        except ValueError:  # an open quote: the shell says what is wrong
+            parts = line.split()
         if not parts:
             return False
 
-        if parts[0] == "cd" and not _NEEDS_A_SHELL.search(line) and len(parts) <= 2:
+        if parts[0] == "cd" and not _NEEDS_A_SHELL.search(line) and len(parts) <= 2 and not _open_quote(line):
             target = parts[1] if len(parts) > 1 else str(Path.home())
             back = target == "-"
             if back:
