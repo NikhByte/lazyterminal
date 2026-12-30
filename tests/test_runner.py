@@ -161,5 +161,11 @@ class WhyInTheShellTests(unittest.TestCase):
         self.assertIn("Command not found", said("foo", (127, "sh: foo: not found"))[1])
 
 
+class KilledTests(unittest.TestCase):
+    def test_the_same_code_as_in_bash(self) -> None:
+        for number in (2, 9, 11):
+            self.assertEqual(runner.run(["/bin/sh", "-c", f"kill -{number} $$"])[0], 128 + number)
+
+
 if __name__ == "__main__":
     unittest.main()

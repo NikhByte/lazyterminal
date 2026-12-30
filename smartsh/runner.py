@@ -84,7 +84,8 @@ def _wait(process: subprocess.Popen) -> int:
 
 
 def _exit_code(code: int) -> int:
-    return 130 if code == -signal.SIGINT else code
+    """As a shell reports it: 137 for a command that was killed with signal 9."""
+    return 128 - code if code < 0 else code
 
 
 def _copy_size(terminal: int) -> None:
