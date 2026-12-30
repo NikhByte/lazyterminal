@@ -53,6 +53,12 @@ class BrokenFileTests(ConfigCase):
         self.assertIn("terminal", self.path.with_name("config.json.broken").read_text())
         self.assertFalse(json.loads(self.path.read_text())["stats_enabled"])
 
+    def test_not_utf8(self) -> None:
+        self.write(b'{"theme": "\xff"}')
+        cfg, said = self.load()
+        self.assertEqual(cfg["theme"], "warm")
+        self.assertIn("not UTF-8", said)
+
 
 class SeveralTerminalsTests(ConfigCase):
     def test_no_setting_is_lost(self) -> None:

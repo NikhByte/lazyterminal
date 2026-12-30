@@ -127,8 +127,9 @@ def load_config() -> dict:
             raise json.JSONDecodeError("config must be object", "", 0)
         merged = _merge_with_defaults(loaded)
         return merged if merged == loaded else change_config(lambda cfg: None)
-    except json.JSONDecodeError as error:  # left as it is, so that it can be put right
-        print(f"smartsh: {CONFIG_PATH} has a mistake at line {error.lineno}, so the default settings are used.", file=sys.stderr)
+    except ValueError as error:  # left as it is, so that it can be put right
+        what = f"has a mistake at line {error.lineno}" if isinstance(error, json.JSONDecodeError) else "is not UTF-8 text"
+        print(f"smartsh: {CONFIG_PATH} {what}, so the default settings are used.", file=sys.stderr)
         return default_config()
     except OSError:
         return change_config(lambda cfg: None)
