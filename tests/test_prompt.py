@@ -187,13 +187,13 @@ class CardTests(unittest.TestCase):
                 shell = shell_mod.SmartShell(overrides={"learning_enabled": False, "header_enabled": False, "fix_memory_enabled": False})
             seen = []
             pipe.send_text("echo " + "word " * 80 + "\rfalse\rexit\r")
-            with patch.object(shell_mod.look, "pick", return_value="warm"), patch.object(shell_mod.runner, "run", side_effect=[(0, ""), (1, "")]):
+            with patch.object(shell_mod.look, "pick", return_value="warm"), patch.object(shell_mod.runner, "run", side_effect=[(0, ""), (126, "")]):
                 shell.session.app.after_render += lambda _: seen.append((shell._prompt()[-1][0], shell.last_failure is not None))
                 with redirect_stdout(io.StringIO()) as out:
                     shell.run()
             self.assertTrue(any("#ff8f7a" in style for style, failed in seen if failed))
             self.assertFalse(any("#ff8f7a" in style for style, failed in seen if not failed))
-            self.assertIn("exit code 1", out.getvalue())
+            self.assertIn("not executable", out.getvalue())
 
 
 if __name__ == "__main__":
