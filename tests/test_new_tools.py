@@ -410,7 +410,7 @@ class ShellTests(unittest.TestCase):
             shell = shell_mod.SmartShell()
             shell.learning_store = self.shell.learning_store
             pipe.send_text(keys)
-            with redirect_stdout(out), patch.object(shell, "_run_external", side_effect=lambda l: print("RAN", l)):
+            with redirect_stdout(out), patch.object(shell, "_run_external", side_effect=lambda line: print("RAN", line)):
                 self.assertEqual(shell.run(), 0)
         return out.getvalue()
 

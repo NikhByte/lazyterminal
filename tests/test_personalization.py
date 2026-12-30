@@ -33,7 +33,7 @@ class PersonalizationTests(unittest.TestCase):
         self.assertEqual(reset_stats["total_events"], 0)
 
     def test_schema_migration_reset(self) -> None:
-        store, path = self._store()
+        _, path = self._store()
         data = {
             "schema_version": 999,
             "updated_at": datetime.now(timezone.utc).isoformat(),

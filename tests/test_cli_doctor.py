@@ -141,10 +141,6 @@ class PrefixTests(unittest.TestCase):
             self.assertIn("No matches", explain_failure(f"{before}grep a b", 1))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class WelcomeTests(unittest.TestCase):
     def test_welcome_shown_once(self) -> None:
         import tempfile
@@ -285,3 +281,7 @@ class PathDiscoveryTests(unittest.TestCase):
                 found = personalization.discover_path_commands()
         self.assertIn("goodcmd", found)
         self.assertNotIn("badcmd", found)
+
+
+if __name__ == "__main__":
+    unittest.main()

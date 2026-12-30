@@ -53,10 +53,8 @@ WELCOME = """Welcome to smartsh. Three things to know:
   - After an error, press the right arrow to take the fix that waits in grey.
   - Type 'help' for the rest, and 'exit' to leave."""
 
-
 _EXIT = re.compile(r"(?:exit|quit)(?:\s+(\d+))?")
 _NEEDS_A_SHELL = re.compile(r"[;&|<>$`(){}*?\[\n]")  # more than a plain `cd folder`
-
 
 # these change the shell that runs them, which is gone after the line
 _LASTS_ONE_LINE = {"export", "alias", "source", ".", "set", "unset", "shopt", "setopt", "fg", "bg", "jobs", "conda", "nvm", "deactivate"}

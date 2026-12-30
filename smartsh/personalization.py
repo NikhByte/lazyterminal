@@ -18,7 +18,6 @@ from .storage import DATA_DIR, read_json, update_json
 SCHEMA_VERSION = 1
 LEARNING_PATH = DATA_DIR / "learning.json"
 
-
 # not worth offering again: trivial, or (cd) only right in the folder it was typed in
 NOT_SUGGESTED = {"cd", "clear", "pwd", "exit"}
 

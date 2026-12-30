@@ -112,7 +112,7 @@ def _known_port(words: list[str], assignments: list[str], script: str) -> int | 
     elif "runserver" in words:
         last = words[-1] if words[-1] != "runserver" and not words[-1].startswith("-") else "8000"
         found = last.rsplit(":", 1)[-1]
-    elif tool == "npx" and len(words) > 1 and words[1] in _SERVERS or tool in _SERVERS:
+    elif (tool == "npx" and len(words) > 1 and words[1] in _SERVERS) or tool in _SERVERS:
         found = _first(_PORT_OPTION, text)
     elif script:
         servers = [w for w in split_commands(script) if (strip_prefixes(w)[0] or [""])[0] in _SERVERS]
@@ -149,7 +149,7 @@ def _check_port(port: int) -> str | None:
 
 
 def health(folder: str) -> list[tuple[bool, str]]:
-    """(fine, text) for each thing that can be said about the project in this folder, for the home screen."""
+    """(fine, text) for each thing that can be said about the project in this folder, for `smartsh here`."""
     here, rows = Path(folder), []
     try:
         root = _package_root(here)
@@ -184,7 +184,7 @@ def _runs_the_project(words: list[str]) -> bool:
     if tuple(words[:2]) in _RUN_PAIRS:
         return words[0] != "docker" or "up" in words
     if words[0] in {"python", "python3"}:
-        return len(words) > 1 and (not words[1].startswith("-") or words[1] == "-m" and words[2:3] in (["flask"], ["uvicorn"]))
+        return len(words) > 1 and (not words[1].startswith("-") or (words[1] == "-m" and words[2:3] in (["flask"], ["uvicorn"])))
     return words[0] in _RUNNERS and not _NOT_A_RUN & set(words[1:])
 
 

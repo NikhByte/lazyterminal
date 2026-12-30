@@ -17,7 +17,6 @@ from .storage import read_json, update_json
 CONFIG_DIR = Path.home() / ".config" / "smartsh"
 CONFIG_PATH = CONFIG_DIR / "config.json"
 
-
 _GONE = {"home_enabled", "home_motion_enabled", "fix_memory_in_terminal_enabled"}  # settings that no longer exist
 
 
