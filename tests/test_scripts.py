@@ -47,5 +47,18 @@ class UpdateTests(ScriptCase):
         self.assertEqual([p.name for p in self.data.iterdir()], ["venv"])
 
 
+
+class InstallTests(ScriptCase):
+    def test_an_old_python_is_refused(self) -> None:
+        fake = self.home / "bin" / "python3"
+        fake.parent.mkdir()
+        fake.write_text('#!/bin/sh\n[ "$1" = --version ] && echo "Python 3.8.1" && exit 0\nexit 1\n', encoding="utf-8")
+        fake.chmod(0o755)
+        done = self.run_script("bash", str(ROOT / "install.sh"), PATH=f"{fake.parent}{os.pathsep}{os.environ['PATH']}")
+        self.assertEqual((done.returncode, done.stdout), (1, ""))
+        self.assertIn("found: Python 3.8.1", done.stderr)
+        self.assertFalse(self.data.exists())
+
+
 if __name__ == "__main__":
     unittest.main()

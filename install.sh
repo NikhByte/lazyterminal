@@ -10,12 +10,12 @@ LAZY_WRAPPER="${BIN_DIR}/lazyterminal"
 BASHRC="${HOME}/.bashrc"
 ZSHRC="${HOME}/.zshrc"
 
-mkdir -p "${INSTALL_ROOT}" "${BIN_DIR}" "${HOME}/.config/smartsh"
-
-if ! command -v python3 >/dev/null 2>&1; then
-  echo "python3 is required (3.10+)."
+if ! python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null; then
+  echo "Python 3.10 or newer is required (found: $(python3 --version 2>/dev/null || echo none))." >&2
   exit 1
 fi
+
+mkdir -p "${INSTALL_ROOT}" "${BIN_DIR}" "${HOME}/.config/smartsh"
 
 python3 -m venv "${VENV_DIR}"
 "${VENV_DIR}/bin/pip" install --upgrade pip >/dev/null
