@@ -102,11 +102,17 @@ def join_words(head: str, second: str, candidates: Iterable[str]) -> str | None:
     return joined if len(joined) > 3 and not known_program(head) and joined in set(candidates) else None
 
 
+_SHELL_SIGNS = re.compile(r"[;&|<>()$`'\"{}=*?\[\]\\!#]")
+
+
 def _fix_first_word(
     stripped: str, typo_map: dict, command_cache: Iterable[str], threshold: float
 ) -> tuple[str, str | None]:
     head = stripped.split(None, 1)[0]
     rest = stripped[len(head):]  # exactly as typed, so quotes and spacing survive
+
+    if _SHELL_SIGNS.search(head) and head not in typo_map:
+        return stripped, None  # (cd /tmp && ls), ls&: more than a mistyped name
 
     second = rest.split(None, 1)[0] if rest.strip() else ""
     joined = join_words(head, second, command_cache) if second else None

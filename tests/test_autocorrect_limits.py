@@ -32,5 +32,12 @@ class LimitTests(unittest.TestCase):
             self.assertEqual(self.fix(line, installed=("git",)), line)
 
 
+class ShellSignsTests(unittest.TestCase):
+    def test_only_a_plain_name_is_corrected(self) -> None:
+        for line in ("(cd /tmp && ls)", "ls&", "(gti status)", "X=1 gti", "ls>out", "gi* t"):
+            fixed = autocorrect.maybe_autocorrect(line, default_config()["typo_map"], ["cd", "ls", "git"], 0.78)
+            self.assertEqual(fixed, (line, None))
+
+
 if __name__ == "__main__":
     unittest.main()
