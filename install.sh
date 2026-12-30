@@ -19,25 +19,11 @@ fi
 
 python3 -m venv "${VENV_DIR}"
 "${VENV_DIR}/bin/pip" install --upgrade pip >/dev/null
-"${VENV_DIR}/bin/pip" install -r "${PROJECT_DIR}/requirements.txt" >/dev/null
+"${VENV_DIR}/bin/pip" install "${PROJECT_DIR}" >/dev/null
+rm -rf "${INSTALL_ROOT}/app"  # where older versions put it
 
-rm -rf "${INSTALL_ROOT}/app"
-mkdir -p "${INSTALL_ROOT}/app"
-cp -r "${PROJECT_DIR}/smartsh" "${INSTALL_ROOT}/app/"
-
-cat > "${WRAPPER}" <<EOF
-#!/usr/bin/env bash
-set -euo pipefail
-PYTHONPATH="${INSTALL_ROOT}/app" exec "${VENV_DIR}/bin/python" -m smartsh.cli "\$@"
-EOF
-chmod +x "${WRAPPER}"
-
-cat > "${LAZY_WRAPPER}" <<'EOF'
-#!/usr/bin/env bash
-set -euo pipefail
-exec "${HOME}/.local/bin/smartsh" "$@"
-EOF
-chmod +x "${LAZY_WRAPPER}"
+ln -sf "${VENV_DIR}/bin/smartsh" "${WRAPPER}"
+ln -sf "${VENV_DIR}/bin/lazyterminal" "${LAZY_WRAPPER}"
 
 if ! grep -q 'export PATH="$HOME/.local/bin:$PATH"' "${BASHRC}" 2>/dev/null; then
   echo 'export PATH="$HOME/.local/bin:$PATH"' >> "${BASHRC}"
@@ -52,7 +38,7 @@ fi
 if [[ -f "${HOME}/.config/smartsh/config.json" ]]; then
   :
 else
-  PYTHONPATH="${INSTALL_ROOT}/app" "${VENV_DIR}/bin/python" -c 'from smartsh.config import ensure_config; ensure_config()'
+  "${VENV_DIR}/bin/python" -I -c 'from smartsh.config import ensure_config; ensure_config()'
 fi
 
 cat <<'MSG'
