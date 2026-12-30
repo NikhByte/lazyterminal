@@ -32,7 +32,7 @@ from .preview import preview
 from .project import ProjectCache
 from . import dirs, fixes, header, history, howto, leaks, look, moves, notice, runner, saved, search, stats, trash
 from . import prompt as glass_prompt
-from .defaults import BUILTINS, COMMAND_HINTS, EVERYDAY
+from .defaults import BUILTINS, COMMAND_HINTS, DEFAULT_SENSITIVE_PATTERNS, EVERYDAY
 from .flags import MAX_LENGTH, explain_flags
 from .personalization import (
     LEARNING_PATH,
@@ -41,6 +41,7 @@ from .personalization import (
     extract_base_command,
     is_sensitive_command,
 )
+from .private import gives_secret
 from .safety import risk_reason
 from .subcommands import SUBCOMMANDS
 
@@ -612,8 +613,14 @@ class SmartShell:
     def _is_sensitive(self, line: str) -> bool:
         return is_sensitive_command(line, self._denylist())
 
+    def _gives_secret(self, line: str) -> bool:
+        """Worth a question: a secret written out, or a pattern that you added yourself. The words alone are not:
+        `git grep password` runs at once, and is still kept out of the saved files."""
+        own = [p for p in self._denylist() if p not in DEFAULT_SENSITIVE_PATTERNS]
+        return gives_secret(line) or is_sensitive_command(line, own)
+
     def _handle_sensitive_guard(self, line: str) -> bool:
-        if not self._is_sensitive(line):
+        if not self._gives_secret(line):
             self.pending_sensitive_confirmation = None
             return True
 
