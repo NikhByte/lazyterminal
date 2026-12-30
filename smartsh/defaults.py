@@ -16,7 +16,6 @@ DEFAULT_TYPO_MAP = {
     "mkdr": "mkdir",
     "cd..": "cd ..",
     "grpe": "grep",
-    "udate": "update",
     "clera": "clear",
     "exir": "exit",
     "hitory": "history",
