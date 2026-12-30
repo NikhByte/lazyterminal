@@ -158,6 +158,11 @@ class ReloadAndExitTests(ShellCase):
             self.shell._run_builtin("smartsh reload")
         used.assert_called_once()
 
+    def test_exit_with_a_code(self) -> None:
+        for line, code in (("exit", 0), ("exit 3", 3), ("quit", 0)):
+            with patch.object(self.shell.session, "prompt", side_effect=[line]), redirect_stdout(io.StringIO()):
+                self.assertEqual(self.shell.run(), code)
+
 
 if __name__ == "__main__":
     unittest.main()

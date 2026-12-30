@@ -54,6 +54,7 @@ WELCOME = """Welcome to smartsh. Three things to know:
   - Type 'help' for the rest, and 'exit' to leave."""
 
 
+_EXIT = re.compile(r"(?:exit|quit)(?:\s+(\d+))?")
 _NEEDS_A_SHELL = re.compile(r"[;&|<>$`(){}*?\[\n]")  # more than a plain `cd folder`
 
 
@@ -844,8 +845,9 @@ class SmartShell:
 
             if not line:
                 continue
-            if line in {"exit", "quit"}:
-                return 0
+            leave = _EXIT.fullmatch(line)
+            if leave:
+                return int(leave[1] or 0) % 256
 
             if line == "how" or line.startswith("how "):
                 picked = self._how(line[4:].strip())
