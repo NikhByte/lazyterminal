@@ -100,8 +100,8 @@ def explain_failure(line: str, returncode: int, cwd: str | None = None) -> str:
         return "Command stopped because the program reading its output closed (normal with `| head`)."
     if returncode == 143:
         return "Command was terminated (signal 15)."
-    if returncode == 124 and cmd == "timeout":
-        return "Command ran past its time limit and was stopped."
+    if returncode == 124:
+        return "Command ran past its time limit and was stopped." if cmd == "timeout" else "Exit code 124 usually means that a time limit stopped the command."
 
     if cmd in SUBCOMMANDS:
         fixed, reason = fix_subcommand(line.strip())

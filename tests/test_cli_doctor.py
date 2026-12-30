@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 from smartsh import __version__, config, doctor, integration
 from smartsh.cli import main
+from smartsh.explain import explain_failure
 
 
 class CliTests(unittest.TestCase):
@@ -121,6 +122,12 @@ class DoctorTests(unittest.TestCase):
             self.assertFalse(ok)
             self.assertIn("unreadable", message)
             self.assertTrue(fix)
+
+
+class TimeLimitTests(unittest.TestCase):
+    def test_code_124_is_explained(self) -> None:
+        for line in ("timeout 1 sleep 5", "./run-tests"):
+            self.assertIn("time limit", explain_failure(line, 124))
 
 
 if __name__ == "__main__":
