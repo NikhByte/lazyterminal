@@ -43,5 +43,14 @@ class PastedLinesTests(unittest.TestCase):
         self.assertEqual(pipe_end("cat a |\ngrep b"), ["grep", "b"])
 
 
+class BehindOtherWordsTests(unittest.TestCase):
+    def test_the_command_behind_them_counts(self) -> None:
+        for before in ("env X=1", "env -u A", "time", "time -p", "nohup", "nice -n 10", "timeout 5m", "timeout -s KILL 5", "{", "if true; then", "sudo env", "! "):
+            self.assertTrue(risk_reason(f"{before} rm -rf ~"), before)
+        self.assertTrue(risk_reason("for d in *; do rm -rf ~/$d; done"))
+        for line in ("env", "time ls", "command -v mkfs", "timeout 5 ls", "if true; then ls; fi", "nohup"):
+            self.assertIsNone(risk_reason(line), line)
+
+
 if __name__ == "__main__":
     unittest.main()

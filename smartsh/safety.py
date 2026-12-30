@@ -127,8 +127,32 @@ def _find_reason(args: list[str]) -> str | None:
     return "this deletes everything it finds, and undo cannot bring it back" if "-delete" in args or runs_rm else None
 
 
-def _command_reason(words: list[str]) -> str | None:
+# words in front of a command: programs that run it, and the shell's own
+_RUNS_THE_REST = {
+    "env", "time", "nohup", "nice", "ionice", "stdbuf", "setsid", "timeout", "xargs", "command", "exec", "builtin", "doas",
+    "{", "!", "if", "then", "elif", "else", "while", "until", "do",
+}
+_RUNS_WITH_VALUE = {"-u", "-n", "-c", "-k", "-s", "-I", "-L", "-P", "-d", "--signal", "--kill-after", "--unset"}
+_AMOUNT = re.compile(r"^\d+(?:\.\d+)?[smhd]?$")  # timeout 5m
+
+
+def _behind_runners(words: list[str]) -> tuple[list[str], bool]:
+    """The command that `env X=1 nohup rm ...` or `then rm ...` runs."""
     words, sudo = strip_prefixes(words)
+    while words and words[0].rsplit("/", 1)[-1] in _RUNS_THE_REST:
+        runner = words.pop(0)
+        if runner == "command" and words[:1] in (["-v"], ["-V"]):
+            return [], sudo  # only asks where it is
+        while words and (words[0].startswith("-") or (runner == "timeout" and _AMOUNT.match(words[0]))):
+            if words.pop(0) in _RUNS_WITH_VALUE and words:
+                words.pop(0)
+        words, again = strip_prefixes(words)
+        sudo = sudo or again
+    return words, sudo
+
+
+def _command_reason(words: list[str]) -> str | None:
+    words, sudo = _behind_runners(words)
     if not words:
         return None
     cmd, args = words[0].rsplit("/", 1)[-1], words[1:]
