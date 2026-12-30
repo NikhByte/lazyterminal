@@ -124,7 +124,8 @@ beyond typos.
   `find ... -delete`, `chmod -R 777` and `docker system prune` say why they are risky and ask first.
 - **Passwords and keys stay out of the files.** Commands containing words like `password`, `token` or `api_key`,
   or a password or key itself (`curl -u me:pw`, `mysql -pX`, `https://me:key@host`, `Authorization: Bearer ...`),
-  are held back until you run the same line again, and are never saved to smartsh's own history or learning files.
+  are never saved to smartsh's own history or learning files. The `smartsh` shell holds a line back until you run it
+  again only when the password or key itself is in it, so `git grep password` just runs.
   It knows the common forms, not every possible one. A variable, as in `mysql -p"$PW"`, is always the safer way.
   In your normal terminal only commands that smartsh fixed are
   checked; it does not watch what you type correctly.

@@ -85,6 +85,19 @@ def _tool_gets_secret(name: str, args: list[str]) -> bool:
     return any(value and value[0] not in "$-" for value in values)
 
 
+_WORD = r"(?:password|passwd|token|secret|api[_-]?key)"
+_GIVEN = [
+    re.compile(rf"(?i){_WORD}\w*(?:=|[\"']\s*:|:\s)\s*[\"']?[^\s\"'$]"),  # API_TOKEN=..., "api_key": "...", X-Token: ...
+    re.compile(rf"(?i)(?<!\S)--?[\w-]*{_WORD}\s+[\"']?[^\s\"'$-]"),  # --token ...
+    re.compile(r"(?i)-----begin\s+.*private\s+key"),
+]
+
+
+def gives_secret(line: str) -> bool:
+    """Whether a password or key seems to be written out in the line, and not only the word for one."""
+    return holds_secret(line) or any(pattern.search(line) for pattern in _GIVEN)
+
+
 def holds_secret(line: str, depth: int = 0) -> bool:
     """Whether the line itself contains a password or key."""
     if any(pattern.search(line) for pattern in _ANYWHERE):

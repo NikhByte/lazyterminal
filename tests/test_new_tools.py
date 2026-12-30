@@ -428,12 +428,12 @@ class ShellTests(unittest.TestCase):
         self.assertEqual(ran, ["RAN unzpi", "RAN unzip", "RAN git status"])
 
     def test_sensitive_command_needs_a_repeat_and_a_yes(self) -> None:
-        out = self._run_lines("echo password\recho password\ryexit\r")
+        out = self._run_lines("echo password=abc\recho password=abc\ryexit\r")
         self.assertIn("Blocked sensitive command", out)
-        self.assertEqual(out.count("RAN echo password"), 1)
+        self.assertEqual(out.count("RAN echo password=abc"), 1)
 
     def test_sensitive_lines_are_not_written_to_the_history_file(self) -> None:
-        self._run_lines("echo hello\recho password\recho password\ryexit\r")
+        self._run_lines("echo hello\recho password\rexit\r")
         saved = self.history.read_text(encoding="utf-8")
         self.assertIn("+echo hello", saved)
         self.assertNotIn("password", saved)

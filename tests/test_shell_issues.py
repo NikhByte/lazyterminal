@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import os
+import re
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -57,6 +58,22 @@ class TypingTests(ShellCase):
         for code, red in ((130, False), (1, True), (0, False)):
             self.shell._finished("x", code)
             self.assertEqual(arrow() != fine, red, code)
+
+
+class SecretTests(ShellCase):
+    def test_a_word_alone_is_no_secret(self) -> None:
+        for line in ("git grep password", "cat token_notes.txt", "git log -S secret", "echo $TOKEN", "deploy --token $TOKEN",
+                     'export API_KEY="$KEY"', "man passwd", "ls secret/", "npm run token:refresh"):
+            self.assertTrue(self.shell._handle_sensitive_guard(line), line)
+            if re.search("password|token|secret|passwd|key", line, re.I):
+                self.assertTrue(self.shell._is_sensitive(line), line)  # still never stored
+
+    def test_a_secret_written_out_asks(self) -> None:
+        self.shell.cfg["learning_denylist_patterns"] = [*self.shell._denylist(), "acme"]
+        with redirect_stdout(io.StringIO()):
+            for line in ("export API_TOKEN=abc123", "deploy --token=abc", "deploy --token abc", "PASSWORD='x y' run", "mysql -pX db",
+                         "curl -d '{\"api_key\": \"abc\"}' x.com", "curl -u me:pw x.com", "./acme"):
+                self.assertFalse(self.shell._handle_sensitive_guard(line), line)
 
 
 class CdTests(ShellCase):
