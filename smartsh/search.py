@@ -10,7 +10,7 @@ import os
 import sys
 from dataclasses import dataclass, field
 from datetime import date, datetime
-from typing import Iterable
+from typing import Callable, Iterable
 
 from prompt_toolkit.application import Application
 from prompt_toolkit.key_binding import KeyBindings
@@ -161,11 +161,19 @@ def _wrap(text: str, width: int) -> list[str]:
     return [*lines, now]
 
 
+def _wrap_flag(line: str, width: int) -> list[str]:
+    """`-x  what it does`, with the next lines below the meaning."""
+    flag = line[: len(line) - len(line.partition(" ")[2].lstrip())]
+    first, *more = _wrap(line[len(flag):], max(10, width - len(flag)))
+    return [flag + first, *(" " * len(flag) + part for part in more)]
+
+
 class Screen:
     """The state while it is open, and how it is drawn."""
 
     def __init__(self, finder: Finder, query: str = "", explained: bool = False) -> None:
         self.finder, self.query, self.explained = finder, query, explained
+        self.at = len(query)  # where the cursor is
         self.selected, self.only_here, self.warm = 0, False, False
         self.prompt: Fragments = []
         self.found = finder.items(query)
@@ -173,19 +181,25 @@ class Screen:
     def refresh(self) -> None:
         self.found, self.selected = self.finder.items(self.query, self.only_here), 0
 
+    def edit(self, before: str, after: str) -> None:
+        """The query, as the text on both sides of the cursor."""
+        self.query, self.at = before + after, len(before)
+        self.refresh()
+
     def move(self, step: int) -> None:
         self.selected = max(0, min(len(self.found) - 1, self.selected + step))
 
     def draw(self, columns: int, lines: int) -> Fragments:
         columns = max(20, columns - 1)
         prompt = f"{look.short_folder(self.finder.folder, columns)} {look.arrow()} "
-        shown = self.query
-        while get_cwidth(prompt + shown) > columns - 2 and shown:
-            shown = shown[1:]
+        before, after = self.query[: self.at], self.query[self.at:]
+        while get_cwidth(prompt + before) > columns - 2 and before:
+            before = before[1:]
+        after = after if get_cwidth(prompt + before + after) < columns - 1 else after[: max(0, columns - 2 - get_cwidth(prompt + before))]
         start = [("class:accent", prompt[:-2]), ("", prompt[-2:])]
         if self.prompt and sum(get_cwidth(t) for _, t in self.prompt) + get_cwidth(self.query) + 2 < columns:
-            start, shown = self.prompt, self.query  # the same prompt as the one it was opened from
-        out: Fragments = [*start, ("bold", shown), ("reverse", " "), ("", "\n")]
+            start, before, after = self.prompt, self.query[: self.at], self.query[self.at:]  # the same prompt as the one it was opened from
+        out: Fragments = [*start, ("bold", before), ("bold reverse", after[:1] or " "), ("bold", after[1:]), ("", "\n")]
         edges = 2 if self.warm else 0
         if self.warm:
             columns = min(columns, 110)
@@ -198,8 +212,7 @@ class Screen:
         if self.only_here:
             place += " here"
         keys = [place, "Enter take it", "Tab hide" if self.explained else "Tab explain"]
-        if self.finder.only_past:
-            keys.append("Ctrl+F all folders" if self.only_here else "Ctrl+F this folder")
+        keys.append("Ctrl+F all folders" if self.only_here else "Ctrl+F this folder")
         out.append(("class:dim", fit("  " + "    ".join([*keys, "Esc close"]), columns)))
         return out
 
@@ -263,7 +276,7 @@ class Screen:
         text: list[tuple[str, str]] = []
         if self.found:
             for role, line in describe(self.found[self.selected]):
-                text += [(role, part) for part in (_wrap(line, room) if role != "flag" else [line])]
+                text += [(role, part) for part in (_wrap(line, room) if role != "flag" else _wrap_flag(line, room))]
         if not wide:
             rows_list = min(5, max(2, rows // 2))
             text = [t for t in text if t[1]][: rows - rows_list]
@@ -274,7 +287,7 @@ class Screen:
     @staticmethod
     def _words(role: str, text: str, width: int) -> Fragments:
         line = fit(text, width)
-        if role == "flag":
+        if role == "flag" and not line.startswith(" "):
             flag = line.split(" ", 1)[0]
             return [("class:accent", flag), ("", line[len(flag):])]
         return [("bold" if role == "bold" else f"class:{role}" if role else "", line)]
@@ -291,24 +304,38 @@ def open_search(
     @kb.add(Keys.Any)
     @kb.add(Keys.BracketedPaste)
     def _(event) -> None:
-        screen.query += "".join(ch for ch in event.data.replace("\n", " ") if ch.isprintable())
-        screen.refresh()
+        typed = "".join(ch for ch in event.data.replace("\n", " ") if ch.isprintable())
+        screen.edit(screen.query[: screen.at] + typed, screen.query[screen.at:])
 
     @kb.add("backspace")
     def _(event) -> None:
-        screen.query = screen.query[:-1]
-        screen.refresh()
+        screen.edit(screen.query[: max(0, screen.at - 1)], screen.query[screen.at:])
+
+    @kb.add("delete")
+    def _(event) -> None:
+        screen.edit(screen.query[: screen.at], screen.query[screen.at + 1:])
+
+    def go(place) -> Callable:
+        def handler(event) -> None:
+            screen.at = max(0, min(len(screen.query), place()))
+
+        return handler
+
+    for names, place in (
+        (("left", "c-b"), lambda: screen.at - 1), (("right",), lambda: screen.at + 1),
+        (("home", "c-a"), lambda: 0), (("end", "c-e"), lambda: len(screen.query)),
+    ):
+        for name in names:
+            kb.add(name)(go(place))
 
     @kb.add("c-u")
     def _(event) -> None:
-        screen.query = ""
-        screen.refresh()
+        screen.edit("", screen.query[screen.at:])
 
     @kb.add("c-w")
     def _(event) -> None:
-        head, space, _ = screen.query.rstrip().rpartition(" ")
-        screen.query = head + space
-        screen.refresh()
+        head, space, _ = screen.query[: screen.at].rstrip().rpartition(" ")
+        screen.edit(head + space, screen.query[screen.at:])
 
     def step(by: int):
         return lambda event: screen.move(by)

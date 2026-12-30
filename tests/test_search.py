@@ -122,11 +122,22 @@ class ScreenTests(SearchCase):
         screen = search.Screen(self.finder(), "dock")
         text = "".join(t for _, t in screen.draw(100, 30))
         self.assertIn("▌ docker compose up -d", text)
-        self.assertRegex(text, r"1 of \d+    Enter take it    Tab explain    Esc close")
+        self.assertRegex(text, r"1 of \d+    Enter take it    Tab explain    Ctrl\+F this folder    Esc close")
         screen.explained = True
         text = "".join(t for _, t in screen.draw(100, 30))
         for part in ("Here", "Everywhere", "Recipes", " │ ", "run in the background", "Tab hide"):
             self.assertIn(part, text)
+
+    def test_a_long_flag_meaning_wraps(self) -> None:
+        self.assertEqual(search._wrap_flag("--x  one two three four", 14), ["--x  one two", "     three four"])
+
+    def test_the_cursor_is_where_it_is(self) -> None:
+        screen = search.Screen(self.finder(), "docker")
+        screen.at = 2
+        self.assertIn(("bold reverse", "c"), screen.draw(100, 30))
+        for size in range(20, 60):
+            screen.query, screen.at = "word " * 20, size
+            self.assertLess(get_cwidth("".join(t for _, t in screen.draw(size, 20)).split("\n")[0]), size + 1)
 
     def press(self, keys: str, query: str = "", fix=None) -> str | None:
         self.used = self.finder(fix)
@@ -140,6 +151,8 @@ class ScreenTests(SearchCase):
             ("docker ps" + ENTER, "", "docker ps"), (ENTER, "push", "git push"), ("zz" + CTRL_U + "push" + ENTER, "", "git push"),
             ("docker zz" + CTRL_W + "ps" + ENTER, "", "docker ps"), ("push" + HERE + ENTER + HERE + ENTER, "", "git push"),
             ("dockerx\x7f ps" + ENTER, "", "docker ps"), ("\x1b[200~docker ps\n\x1b[201~" + ENTER, "", "docker ps"),
+            ("dcker ps\x01\x1b[Co" + ENTER, "", "docker ps"), ("dockker ps\x1b[H\x1b[C\x1b[C\x1b[C\x1b[3~" + ENTER, "", "docker ps"),
+            ("ps xx\x1b[D\x1b[D" + CTRL_U + CTRL_W + "\x1b[Fx\x7f\x7f\x7f" + "make" + ENTER, "", "make"), ("push\x01zz" + CTRL_W + "\x05" + ENTER, "", "git push"),
             ("zzqqxx" + ENTER + ESC, "", None), (ESC, "", None), ("\x03", "", None), (CTRL_K, "", None),
         ):
             self.assertEqual(self.press(keys, query), chosen, repr(keys))

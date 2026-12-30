@@ -279,7 +279,7 @@ The command still runs. Each warning is shown once per folder until you leave th
 ▌ docker compose up -d         6 times here
   docker compose logs -f web   2 times here
   docker ps                    14 times
-  1 of 19    Enter take it    Tab explain    Esc close
+  1 of 19    Enter take it    Tab explain    Ctrl+F this folder    Esc close
 ```
 
 - `Ctrl+K` at the end of the line in the `smartsh` shell opens it, `smartsh search` does so anywhere. In the middle of
