@@ -387,9 +387,6 @@ class SmartShell:
         except (KeyboardInterrupt, EOFError):
             return ""
 
-    def _is_dangerous(self, line: str) -> bool:
-        return risk_reason(line) is not None
-
     def _change_folder(self, folder: str) -> None:
         before = dirs.current_folder()
         os.chdir(folder if os.path.isdir(before) else os.path.normpath(os.path.join(before, folder)))

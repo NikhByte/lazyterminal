@@ -100,7 +100,7 @@ def _when(stamp: str) -> str:
     return "today" if days <= 0 else "yesterday" if days == 1 else f"{days} days ago"
 
 
-def describe(item: Item, folder_name: str = "") -> list[tuple[str, str]]:
+def describe(item: Item) -> list[tuple[str, str]]:
     """The explanation: (role, text) lines, the first one is the command."""
     command = item.note if item.section == "Saved" else item.text
     out = [("bold", command), ("", "")]
