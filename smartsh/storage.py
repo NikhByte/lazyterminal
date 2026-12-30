@@ -7,6 +7,7 @@ terminals never overwrite each other's counts and a crash never leaves half a fi
 from __future__ import annotations
 
 import json
+import math
 import os
 import tempfile
 from pathlib import Path
@@ -26,6 +27,11 @@ def read_json(path: Path) -> dict:
     except (OSError, ValueError):
         return {}
     return data if isinstance(data, dict) else {}
+
+
+def number(value: object) -> float:
+    """A number from a file that may be damaged; anything else counts as 0."""
+    return value if isinstance(value, (int, float)) and math.isfinite(value) else 0
 
 
 def update_json(path: Path, change: Callable[[dict], None]) -> bool:

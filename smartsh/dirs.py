@@ -10,7 +10,7 @@ import sys
 import time
 from pathlib import Path
 
-from .storage import DATA_DIR, read_json, update_json
+from .storage import DATA_DIR, number, read_json, update_json
 
 DIRS_PATH = DATA_DIR / "dirs.json"
 MAX_FOLDERS = 500
@@ -27,9 +27,9 @@ def current_folder() -> str:
 
 def _score(entry: dict, now: float) -> float:
     """Often and lately both count: a visit is worth less as it gets older."""
-    age_days = max(now - float(entry.get("last", 0)), 0.0) / DAY
+    age_days = max(now - number(entry.get("last")), 0.0) / DAY
     weight = 4.0 if age_days < 1 else 2.0 if age_days < 7 else 1.0 if age_days < 30 else 0.25
-    return float(entry.get("count", 0)) * weight
+    return number(entry.get("count")) * weight
 
 
 def _entries(data: dict) -> dict[str, dict]:
@@ -45,7 +45,7 @@ def add_folder(folder: str, path: Path | None = None) -> None:
     def change(data: dict) -> None:
         folders, now = _entries(data), time.time()
         entry = folders.setdefault(folder, {"count": 0, "last": now})
-        entry["count"], entry["last"] = int(entry.get("count", 0)) + 1, now
+        entry["count"], entry["last"] = int(number(entry.get("count"))) + 1, now
         if len(folders) > MAX_FOLDERS:
             keep = sorted(folders, key=lambda p: -_score(folders[p], now))[:MAX_FOLDERS]
             folders = {p: folders[p] for p in keep}
@@ -110,7 +110,7 @@ def dirs_main(args: list[str]) -> int:
         if not folders:
             print("No folders yet. They are counted as you cd around.")
         for folder, entry in folders:
-            print(f"  {entry.get('count', 0):>4}x  {folder}")
+            print(f"  {int(number(entry.get('count'))):>4}x  {folder}")
         return 0
     print("usage: smartsh dirs [list | find WORDS | add FOLDER | reset]", file=sys.stderr)
     return 2
