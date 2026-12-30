@@ -132,17 +132,19 @@ class Glass(Processor):
 
     def apply_transformation(self, ti: TransformationInput) -> Transformation:
         start = self.prompt_width()
-        end = min(WIDEST, ti.width - 1)
+        end = fades = min(WIDEST, ti.width - 1)
         used = sum(get_cwidth(text) for _, text, *_ in ti.fragments)
-        if not self.on() or ti.lineno or ti.document.line_count > 1 or start + used >= ti.width - 1:
+        if not self.on() or ti.lineno:
             return Transformation(ti.fragments)
+        if start + used >= ti.width - 1:
+            end = start  # the line wraps: glass behind what is typed, and nothing to fill up
         out, place = [], start
         for style, text, *rest in ti.fragments:
             for ch in text:
-                out.append((f"bg:{fade(place - start, end - start)} {style}", ch, *rest))
+                out.append((f"bg:{fade(place - start, fades - start)} {style}", ch, *rest))
                 place += get_cwidth(ch)
         while place < end:
-            out.append((f"bg:{fade(place - start, end - start)}", " "))
+            out.append((f"bg:{fade(place - start, fades - start)}", " "))
             place += 1
         return Transformation(out)
 

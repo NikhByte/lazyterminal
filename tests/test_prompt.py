@@ -131,6 +131,18 @@ class PromptTests(unittest.TestCase):
             for text in (look._WARM["ink"], look.GLASS_DIM):
                 self.assertGreater((light(text) + 0.05) / (behind + 0.05), 4.5, (place, text))
 
+    def test_a_long_command_keeps_its_glass(self) -> None:
+        class Input:
+            lineno, width, fragments = 0, 80, []
+
+        glass = prompt.Glass(lambda: 20, lambda: True)
+        for length in (0, 30, 58, 59, 60, 200):
+            Input.fragments = [("", "x" * length)]
+            out = glass.apply_transformation(Input).fragments
+            text = "".join(t for _, t in out)
+            self.assertTrue(all(style.startswith("bg:#") for style, _ in out), length)
+            self.assertEqual(text, "x" * length + " " * max(0, 59 - length), length)
+
     def test_shapes_only_where_the_terminal_draws_them(self) -> None:
         for env, expected in (({"TERM": "xterm-kitty"}, True), ({"TERM": "xterm-256color"}, False), ({"TERM": "xterm-256color", "TERM_PROGRAM": "WezTerm"}, True), ({"TERM": "xterm-kitty", "TMUX": "x"}, False)):
             with patch.dict(os.environ, env, clear=True):
