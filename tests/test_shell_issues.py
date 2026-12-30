@@ -139,5 +139,11 @@ class CdTests(ShellCase):
         self.assertEqual(os.getcwd(), str(self.dir / "docs"))
 
 
+class FolderTroubleTests(ShellCase):
+    def test_a_typo_in_a_folder_that_cannot_be_listed(self) -> None:
+        with patch.object(Path, "iterdir", side_effect=PermissionError(13, "Permission denied")):
+            self.assertIn("does not exist", self.type("cd nope"))
+
+
 if __name__ == "__main__":
     unittest.main()

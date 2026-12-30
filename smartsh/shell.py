@@ -667,7 +667,10 @@ class SmartShell:
         if not parent.is_dir() or not needle:
             return []
 
-        candidates = [entry.name for entry in parent.iterdir() if entry.is_dir()]
+        try:
+            candidates = [entry.name for entry in parent.iterdir() if entry.is_dir()]
+        except OSError:  # a folder that may be entered but not listed
+            return []
         return difflib.get_close_matches(needle, candidates, n=5, cutoff=0.5)
 
     def _cd(self, line: str, target: str) -> bool:
