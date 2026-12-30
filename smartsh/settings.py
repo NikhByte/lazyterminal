@@ -40,6 +40,7 @@ VALUES = {"on": True, "off": False}
 def store(name: str, value: object) -> None:
     cfg = config.ensure_config()
     cfg[name] = value
+    config.keep_broken()
     config.CONFIG_PATH.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
 
 

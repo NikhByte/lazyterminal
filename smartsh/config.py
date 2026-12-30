@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import shutil
+import sys
 from copy import deepcopy
 from pathlib import Path
 
@@ -89,6 +91,20 @@ def ensure_config() -> dict:
     return load_config()
 
 
+def keep_broken() -> None:
+    """Before the file is written again: a copy of it, when it cannot be read as settings."""
+    try:
+        if isinstance(json.loads(CONFIG_PATH.read_text(encoding="utf-8")), dict):
+            return
+    except OSError:
+        return
+    except ValueError:
+        pass
+    copy = CONFIG_PATH.with_name(CONFIG_PATH.name + ".broken")
+    shutil.copyfile(CONFIG_PATH, copy)
+    print(f"smartsh: the settings that could not be read are kept in {copy}", file=sys.stderr)
+
+
 def load_config() -> dict:
     try:
         loaded = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
@@ -98,7 +114,10 @@ def load_config() -> dict:
         if merged != loaded:
             CONFIG_PATH.write_text(json.dumps(merged, indent=2) + "\n", encoding="utf-8")
         return merged
-    except (json.JSONDecodeError, OSError):
+    except json.JSONDecodeError as error:  # left as it is, so that it can be put right
+        print(f"smartsh: {CONFIG_PATH} has a mistake at line {error.lineno}, so the default settings are used.", file=sys.stderr)
+        return default_config()
+    except OSError:
         cfg = default_config()
         CONFIG_PATH.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
         return cfg
