@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import shutil
 import sys
 from copy import deepcopy
@@ -82,6 +83,24 @@ def _merge_with_defaults(cfg: dict) -> dict:
     return merged
 
 
+def _checked(cfg: dict) -> dict:
+    """The settings to work with. A value of the wrong kind counts as not set; the file keeps it."""
+    good = dict(cfg)
+    for key, default in default_config().items():
+        value = good.get(key)
+        if isinstance(default, bool):
+            fine = isinstance(value, (bool, int))
+        elif isinstance(default, (int, float)):
+            fine = isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+        else:
+            fine = isinstance(value, type(default))
+        if not fine:
+            good[key] = default
+    good["custom_commands"] = [c for c in good["custom_commands"] if isinstance(c, str) and c.strip()]
+    good["typo_map"] = {typo: meant for typo, meant in good["typo_map"].items() if isinstance(meant, str) and meant.strip()}
+    return good
+
+
 def change_config(change: Callable[[dict], None]) -> dict:
     """Change the file as it is now, so that two terminals never undo each other's settings."""
     result: dict = {}
@@ -95,7 +114,7 @@ def change_config(change: Callable[[dict], None]) -> dict:
         result.update(merged)
 
     update_json(CONFIG_PATH, apply)
-    return result
+    return _checked(result)
 
 
 def ensure_config() -> dict:
@@ -124,7 +143,7 @@ def load_config() -> dict:
         if not isinstance(loaded, dict):
             raise json.JSONDecodeError("config must be object", "", 0)
         merged = _merge_with_defaults(loaded)
-        return merged if merged == loaded else change_config(lambda cfg: None)
+        return _checked(merged) if merged == loaded else change_config(lambda cfg: None)
     except ValueError as error:  # left as it is, so that it can be put right
         what = f"has a mistake at line {error.lineno}" if isinstance(error, json.JSONDecodeError) else "is not UTF-8 text"
         print(f"smartsh: {CONFIG_PATH} {what}, so the default settings are used.", file=sys.stderr)

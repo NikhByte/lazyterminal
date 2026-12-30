@@ -13,7 +13,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-from smartsh import config, settings
+from smartsh import config, integration, settings
 from smartsh.defaults import DEFAULT_SENSITIVE_PATTERNS
 
 
@@ -67,6 +67,15 @@ class WrongValueTests(ConfigCase):
         cfg, _ = self.load()
         self.assertEqual(cfg["theme"], "warm")
         self.assertEqual(cfg["learning_denylist_patterns"], [*DEFAULT_SENSITIVE_PATTERNS, "mine"])
+
+    def test_typo_fixing_goes_on(self) -> None:
+        self.write('{"custom_commands": null, "autocorrect_threshold": "high", "notice_seconds": true, "typo_map": {"zz": " ", "yy": 5}}')
+        cfg, _ = self.load()
+        self.assertEqual((cfg["autocorrect_threshold"], cfg["notice_seconds"]), (0.78, 20))
+        self.assertFalse({"zz", "yy"} & set(cfg["typo_map"]))
+        with redirect_stderr(io.StringIO()), redirect_stdout(io.StringIO()):
+            self.assertEqual(integration.fix_main(["--", "zz"]), 1)
+        self.assertEqual(json.loads(self.path.read_text())["autocorrect_threshold"], "high")
 
 
 class SeveralTerminalsTests(ConfigCase):
