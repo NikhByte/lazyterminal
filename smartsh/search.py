@@ -375,7 +375,7 @@ def open_search(
     screen.warm = theme == look.WARM
     screen.prompt = prompt or []
     app: Application = Application(
-        layout=Layout(Window(FormattedTextControl(picture, focusable=True, show_cursor=False), dont_extend_height=True)),
+        layout=Layout(Window(FormattedTextControl(picture, focusable=True, show_cursor=False), dont_extend_height=True)),  # type: ignore[arg-type]
         key_bindings=kb, style=look.style(theme), color_depth=look.depth(theme), erase_when_done=True, input=input, output=output,
     )
     app.ttimeoutlen = 0.05  # Esc closes it right away

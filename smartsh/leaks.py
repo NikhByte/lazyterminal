@@ -78,7 +78,8 @@ def _added_lines(diff: str) -> list[tuple[str, int, str]]:
 
 def _committed_paths(words: list[str]) -> list[str]:
     """The files that `git commit [options] FILE ...` names itself."""
-    paths, i = [], 0
+    paths: list[str] = []
+    i = 0
     while i < len(words):
         word = words[i]
         if word == "--":

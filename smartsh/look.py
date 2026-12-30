@@ -130,7 +130,7 @@ def card(rows: list[list[tuple[str, str]]], theme: str, right: str = "") -> list
 
     def behind(place: int) -> tuple[int, int, int]:
         glow = (1 - min(1.0, place / (width * 0.8))) ** 1.25
-        return tuple(round(end + (lit - end) * glow) for lit, end in zip((78, 45, 38), _GLASS_END))  # type: ignore[return-value]
+        return tuple(round(end + (lit - end) * glow) for lit, end in zip((78, 45, 38), _GLASS_END))
 
     colours = {"": GLASS_INK, "bold": GLASS_INK, "dim": GLASS_DIM, "bad": _WARM["bad"], "accent": _WARM["accent"], "good": _WARM["good"]}
     out = []

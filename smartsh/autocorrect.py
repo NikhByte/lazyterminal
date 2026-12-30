@@ -142,7 +142,7 @@ _SUDO = re.compile(SUDO)
 
 def is_guess(reason: str | None) -> bool:
     """True when the command name was worked out rather than known, so it may be a different program."""
-    return bool(reason) and reason.startswith(("fuzzy ", "joined ", "split "))
+    return (reason or "").startswith(("fuzzy ", "joined ", "split "))
 
 
 def maybe_autocorrect(

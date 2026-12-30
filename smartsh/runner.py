@@ -21,7 +21,7 @@ try:
     import fcntl
     import termios
 except ImportError:  # not a POSIX system
-    fcntl = termios = None
+    fcntl = termios = None  # type: ignore[assignment]
 
 KEEP = 16 * 1024  # bytes
 KEYS_CHECK = 0.03  # how often to look whether a program wants single keys

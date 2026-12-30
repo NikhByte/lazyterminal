@@ -427,6 +427,7 @@ def fix_main(args: list[str]) -> int:
     typed = " ".join(args)
     head = args[0]
     known = sorted(set(cfg.get("custom_commands", [])) | discover_path_commands())
+    reason: str | None
     joined = join_words(head, args[1], known) if len(args) > 1 else None
     if joined:
         fixed_head, reason = joined, f"joined '{head} {args[1]}' -> '{joined}'"

@@ -48,8 +48,8 @@ def save(name: str, command: str, denylist: list[str], path: Path | None = None)
     before = load(path).get(name)
 
     def change(data: dict) -> None:
-        commands = data.get("commands") if isinstance(data.get("commands"), dict) else {}
-        data["commands"] = {**commands, name: command}
+        stored = data.get("commands")
+        data["commands"] = {**(stored if isinstance(stored, dict) else {}), name: command}
 
     if not update_json(path or SAVED_PATH, change):
         return "Could not write the file with saved commands."

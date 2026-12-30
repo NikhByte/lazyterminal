@@ -84,7 +84,7 @@ def _read_line(line: str) -> list[list[_Word]]:
             continue
         if ch == "`" and quote != "'":
             raise _Unclear
-        if quote:
+        if quote and word:
             if ch == quote:
                 quote = ""
             elif ch == "\\" and quote == '"' and line[i + 1:i + 2] in set('"\\$`'):
@@ -115,7 +115,7 @@ def _read_line(line: str) -> list[list[_Word]]:
             raise _Unclear
         else:
             if ch == "~" and word is None:
-                name = re.match(r"~[\w.-]*", line[i:])[0]
+                name = re.findall(r"^~[\w.-]*", line[i:])[0]
                 folder = os.path.expanduser(name)
                 if folder == name:
                     raise _Unclear
@@ -303,8 +303,9 @@ def _unsaved(targets: list[str], nested: list[str], deadline: float) -> tuple[in
         folder = os.path.dirname(path)
         if folder not in owners:
             owners[folder] = _repo_of(path)
-        if owners[folder]:
-            by_repo.setdefault(owners[folder], []).append(os.path.relpath(path, owners[folder]))
+        owner = owners[folder]
+        if owner:
+            by_repo.setdefault(owner, []).append(os.path.relpath(path, owner))
     for repo in nested:
         by_repo.setdefault(repo, ["."])
     if not by_repo:

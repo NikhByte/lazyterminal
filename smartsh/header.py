@@ -68,7 +68,7 @@ class Readings:
                 return folder / "temp1_input"
         zones = sorted(self.sys.glob("class/thermal/thermal_zone*/temp"))
         named = [z for z in zones if _read(z.parent / "type").strip() in {"x86_pkg_temp", "cpu-thermal", "acpitz"}]
-        return (named or zones or [None])[0]
+        return next(iter(named or zones), None)
 
     def _find_battery(self) -> Path | None:
         for folder in sorted(self.sys.glob("class/power_supply/*")):

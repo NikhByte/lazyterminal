@@ -48,7 +48,8 @@ def record(kind: str, name: str, cfg: dict | None = None, path: Path | None = No
         return
 
     def change(data: dict) -> None:
-        days = data.get("days") if isinstance(data.get("days"), dict) else {}
+        stored = data.get("days")
+        days = stored if isinstance(stored, dict) else {}
         oldest = (date.today() - timedelta(days=KEEP_DAYS)).isoformat()
         days = {day: value for day, value in days.items() if day >= oldest and isinstance(value, dict)}
         today = days.setdefault(date.today().isoformat(), {})
@@ -61,7 +62,7 @@ def record(kind: str, name: str, cfg: dict | None = None, path: Path | None = No
 
 
 def totals(days: int = 7, path: Path | None = None) -> dict[str, Counter]:
-    result = {"fixed": Counter(), "failed": Counter(), "stopped": Counter()}
+    result: dict[str, Counter] = {"fixed": Counter(), "failed": Counter(), "stopped": Counter()}
     stored = read_json(path or STATS_PATH).get("days")
     since = (date.today() - timedelta(days=days - 1)).isoformat()
     for day, kinds in (stored.items() if isinstance(stored, dict) else ()):

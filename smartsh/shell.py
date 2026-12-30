@@ -154,7 +154,7 @@ class SmartShell:
         self.command_cache = self._build_command_cache()
         self.project_cache = ProjectCache()
         self._folder_sources: dict[str, str] = {}
-        self.session = PromptSession(
+        self.session: PromptSession[str] = PromptSession(
             history=PrivateHistory(str(HISTORY_PATH), self._is_sensitive),
             auto_suggest=Suggest(self),
             completer=SmartCompleter(self),
@@ -679,9 +679,11 @@ class SmartShell:
 
     def _cd(self, line: str, target: str) -> bool:
         back = target == "-"
-        if back and not self.previous_folder:
-            return self._cd_failed(line, "There is no previous folder yet.")
-        folder = os.path.expanduser(self.previous_folder if back else target)
+        if back:
+            if not self.previous_folder:
+                return self._cd_failed(line, "There is no previous folder yet.")
+            target = self.previous_folder
+        folder = os.path.expanduser(target)
         try:
             self._change_folder(folder)
         except OSError as exc:
@@ -816,8 +818,8 @@ class SmartShell:
                 self.breathe = False
                 bar = self.cfg.get("header_enabled", False)
                 line = self.session.prompt(
-                    self._prompt, rprompt=self._right_prompt, default=ready, pre_run=self._at_the_prompt,
-                    bottom_toolbar=self._status_bar if bar else "", refresh_interval=1 if bar else 0,
+                    self._prompt, rprompt=self._right_prompt, default=ready, pre_run=self._at_the_prompt,  # type: ignore[arg-type]
+                    bottom_toolbar=self._status_bar if bar else "", refresh_interval=1 if bar else 0,  # type: ignore[arg-type]
                 ).strip()
                 if self.clear_with is not None:
                     self.next_line, self.clear_with = self.clear_with, None

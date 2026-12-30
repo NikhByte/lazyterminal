@@ -16,7 +16,7 @@ from typing import Callable
 try:
     import fcntl
 except ImportError:  # not a POSIX system
-    fcntl = None
+    fcntl = None  # type: ignore[assignment]
 
 DATA_DIR = Path.home() / ".local" / "share" / "smartsh"
 

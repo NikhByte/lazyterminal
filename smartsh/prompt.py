@@ -92,7 +92,7 @@ class Facts:
         found = [look.short_folder(folder, columns)]
         git_dir = _find_git_dir(Path(folder))
         branch = _git_branch(git_dir) if git_dir else None
-        if branch:
+        if git_dir and branch:
             count = self.changed.get(str(git_dir.parent), 0)
             found.append(("\ue0a0 " if shapes else "") + look.shorten(branch, 24) + (f" +{count}" if count else ""))
         language = self._language(folder)
@@ -146,7 +146,7 @@ class Glass(Processor):
         while place < end:
             out.append((f"bg:{fade(place - start, fades - start)}", " "))
             place += 1
-        return Transformation(out)
+        return Transformation(out)  # type: ignore[arg-type]
 
 
 def fade(place: int, width: int, start: str = PIECES[-1]) -> str:
