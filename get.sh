@@ -34,7 +34,7 @@ put_back() {
 }
 
 install_with_venv() {
-  say "pipx not found, so installing into a private environment: ${VENV_DIR}"
+  say "Installing without pipx, into a private environment: ${VENV_DIR}"
   mkdir -p "$DATA_DIR" "$BIN_DIR"
   put_back  # left by an update that was cut off
   trap put_back EXIT
