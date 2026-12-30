@@ -188,8 +188,10 @@ def answer(
     if not command:
         say(f"  {task.meaning}")
         return None
+    values = {}
     if value and blanks:
-        command = command.replace("{" + blanks[0] + "}", fill("{" + blanks[0] + "}", {blanks[0]: value}))
+        values[blanks[0]] = value
+        command = command.replace("{" + blanks[0] + "}", fill("{" + blanks[0] + "}", values))
         blanks = blanks[1:]
     say(f"  {command}")
     say(f"  {task.meaning}")
@@ -206,11 +208,10 @@ def answer(
     if ask_text is None or ask_yes is None:
         return None
 
-    values = {}
     for blank in blanks:
         values[blank] = ask_text(f"{blank.replace('_', ' ')} (Enter to stop): ").strip()
         if not values[blank]:
             return None
     if values:
-        command = fill(command, values)
+        command = fill(task.command, values)  # all at once, so an answer is never filled in itself
     return command if ask_yes(f"Run: {command}") else None

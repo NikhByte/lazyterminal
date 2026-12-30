@@ -82,6 +82,10 @@ class HowTests(unittest.TestCase):
         with patch.object(howto, "which", return_value="/usr/bin/unzip"):
             self.assertEqual(self.ask("unzip my-photos.zip"), "unzip my-photos.zip")
 
+    def test_an_answer_that_looks_like_a_blank(self) -> None:
+        line = howto.answer("copy a file ./{destination}", lambda text: None, lambda label: "z", lambda question: True)
+        self.assertEqual(line, "cp -i './{destination}' z")
+
     def test_command_line(self) -> None:
         self.assertIn("mkdir -p {folder}", run_cli("how", "make", "a", "folder")[1])
         self.assertEqual(run_cli("how")[0], 2)
