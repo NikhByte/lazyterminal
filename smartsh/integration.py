@@ -17,6 +17,7 @@ from pathlib import Path
 
 from .autocorrect import is_guess, join_words, maybe_autocorrect
 from .config import ensure_config
+from .dirs import current_folder
 from .errors import explain_error_text
 from .explain import explain_failure
 from .howto import answer
@@ -482,10 +483,10 @@ def explain_main(args: list[str]) -> int:
         print("The last command succeeded, so there is nothing to explain.")
         return 0
     stats.record("failed", stats.command_label(line), ensure_config())
-    print(f"explain: {explain_failure(line, code, cwd=os.getcwd())}")
+    print(f"explain: {explain_failure(line, code, cwd=current_folder())}")
     cfg = ensure_config()
     if cfg.get("fix_memory_enabled", True):
-        for text in fixes.suggestion(line, os.getcwd(), cfg.get("learning_denylist_patterns", [])):
+        for text in fixes.suggestion(line, current_folder(), cfg.get("learning_denylist_patterns", [])):
             print(text)
     return 0
 

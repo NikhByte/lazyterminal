@@ -6,12 +6,12 @@ the prompt for editing; in a normal terminal it is printed. It is never run from
 
 from __future__ import annotations
 
-import os
 import sys
 from dataclasses import dataclass
 from pathlib import Path
 
 from .config import ensure_config
+from .dirs import current_folder
 from .notice import human_time
 from .personalization import LEARNING_PATH, NOT_SUGGESTED, extract_base_command, is_sensitive_command
 from .storage import read_json
@@ -70,7 +70,7 @@ def search(past: list[Past], query: str = "", input=None, output=None, cfg: dict
     """The same list as Ctrl+K, with past commands only. Returns the chosen one, or None when it was closed."""
     from .search import Finder, open_search
 
-    return open_search(Finder(os.getcwd(), cfg if cfg is not None else ensure_config(), past, only_past=True), query, input, output)
+    return open_search(Finder(current_folder(), cfg if cfg is not None else ensure_config(), past, only_past=True), query, input, output)
 
 
 def history_main(args: list[str]) -> int:
@@ -79,7 +79,7 @@ def history_main(args: list[str]) -> int:
         print(OFF, file=sys.stderr)
         return 1
     patterns = cfg.get("learning_denylist_patterns", [])
-    past = load(os.getcwd(), patterns if isinstance(patterns, list) else [])
+    past = load(current_folder(), patterns if isinstance(patterns, list) else [])
     if not past:
         print(EMPTY, file=sys.stderr)
         return 1

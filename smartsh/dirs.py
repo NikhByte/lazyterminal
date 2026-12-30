@@ -17,6 +17,14 @@ MAX_FOLDERS = 500
 DAY = 86400.0
 
 
+def current_folder() -> str:
+    """Also when the folder was deleted: then the path it had."""
+    try:
+        return os.getcwd()
+    except OSError:
+        return os.environ.get("PWD") or "/"
+
+
 def _score(entry: dict, now: float) -> float:
     """Often and lately both count: a visit is worth less as it gets older."""
     age_days = max(now - float(entry.get("last", 0)), 0.0) / DAY
@@ -86,7 +94,7 @@ def dirs_main(args: list[str]) -> int:
             add_folder(rest[0])
         return 0
     if action == "find":
-        found = find_folder(rest, cwd=os.getcwd())
+        found = find_folder(rest, cwd=current_folder())
         if found:
             print(found)
             return 0

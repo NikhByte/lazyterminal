@@ -6,7 +6,6 @@ the chosen one on the prompt; nothing is run from here. Tab shows what the selec
 
 from __future__ import annotations
 
-import os
 import sys
 from dataclasses import dataclass, field
 from datetime import date, datetime
@@ -22,6 +21,7 @@ from prompt_toolkit.utils import get_cwidth
 from . import history, howto, look, saved, settings
 from .config import ensure_config
 from .defaults import BUILTINS, COMMAND_HINTS
+from .dirs import current_folder
 from .notice import human_time
 from .parts import explain_command
 from .project import ProjectCache
@@ -393,9 +393,9 @@ def search_main(args: list[str]) -> int:
         print("smartsh search needs a terminal. In a script, use: smartsh history WORDS", file=sys.stderr)
         return 1
     patterns = cfg.get("learning_denylist_patterns", [])
-    past = history.load(os.getcwd(), patterns if isinstance(patterns, list) else [])
+    past = history.load(current_folder(), patterns if isinstance(patterns, list) else [])
     # drawn on stderr when stdout is captured, so that $(smartsh search) works
-    chosen = open_search(Finder(os.getcwd(), cfg, past), " ".join(args), output=create_output(stdout=screen))
+    chosen = open_search(Finder(current_folder(), cfg, past), " ".join(args), output=create_output(stdout=screen))
     if chosen is None:
         return 130
     print(chosen)

@@ -144,6 +144,13 @@ class FolderTroubleTests(ShellCase):
         with patch.object(Path, "iterdir", side_effect=PermissionError(13, "Permission denied")):
             self.assertIn("does not exist", self.type("cd nope"))
 
+    def test_the_current_folder_is_deleted(self) -> None:
+        (self.dir / "gone").mkdir()
+        with patch.dict(os.environ):
+            out = self.type("cd gone", f"/bin/rmdir {self.dir}/gone", "true", "rm x", "cp a b", "cd nope", "cd ..")
+        self.assertIn("does not exist", out)
+        self.assertEqual(os.getcwd(), str(self.dir))
+
 
 if __name__ == "__main__":
     unittest.main()

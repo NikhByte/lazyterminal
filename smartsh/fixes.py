@@ -6,12 +6,12 @@ only ever shown, never run. Sensitive-looking commands are not remembered, neith
 
 from __future__ import annotations
 
-import os
 import sys
 import time
 from pathlib import Path
 
 from .config import ensure_config
+from .dirs import current_folder
 from .personalization import is_sensitive_command
 from .safety import risk_reason, split_commands, strip_prefixes
 from .storage import DATA_DIR, read_json, update_json
@@ -197,7 +197,7 @@ def fixes_main(args: list[str]) -> int:
         print("usage: smartsh fixes [reset]", file=sys.stderr)
         return 2
     folders = _folders(read_json(FIXES_PATH))
-    here, shown = os.getcwd(), 0
+    here, shown = current_folder(), 0
     for folder in sorted(folders, key=lambda f: (f != here, f)):
         found = [(cmd, best) for cmd, fixes in folders[folder].items() if (best := _best(fixes))]
         if found:

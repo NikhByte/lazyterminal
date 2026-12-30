@@ -195,7 +195,7 @@ class SmartShell:
         """Commands that fit the current folder (package.json scripts, make targets, git ...)."""
         if not self.cfg.get("folder_suggestions_enabled", True):
             return []
-        ctx = self.project_cache.get(str(Path.cwd()))
+        ctx = self.project_cache.get(dirs.current_folder())
         q = query.strip().lower()
         if not q:
             return list(ctx.commands.items())
@@ -236,7 +236,7 @@ class SmartShell:
             self._folder_sources = {f"@{name}": command for name, command in sorted(saved.load().items())}
             return [name for name in self._folder_sources if name.startswith(query.split()[0])]
         top_n = int(self.cfg.get("learning_top_n", 12))
-        cwd = str(Path.cwd())
+        cwd = dirs.current_folder()
         learning = self.cfg.get("learning_enabled", True)
 
         sources = {
@@ -270,10 +270,10 @@ class SmartShell:
         return (first + rest)[: max(top_n, min(len(first), 20))]
 
     def _describe_folder(self) -> None:
-        for fine, text in health(os.getcwd()):
+        for fine, text in health(dirs.current_folder()):
             mark = look.paint("ok", "good", self.theme) if fine else look.paint(f"{look.cross()} ", "bad", self.theme)
             print(f"  {mark}  {text}")
-        ctx = self.project_cache.get(str(Path.cwd()))
+        ctx = self.project_cache.get(dirs.current_folder())
         if not self.cfg.get("folder_suggestions_enabled", True):
             print("Folder suggestions are off (folder_suggestions_enabled in the config).")
             return
@@ -288,14 +288,14 @@ class SmartShell:
 
     @staticmethod
     def _folder() -> str:
-        return look.short_folder(os.getcwd(), shutil.get_terminal_size().columns)
+        return look.short_folder(dirs.current_folder(), shutil.get_terminal_size().columns)
 
     def _prompt(self) -> list[tuple[str, str]]:
         failed = self.last_failure is not None and self.last_failure[1] != 130  # Ctrl+C is a choice
         if not self._on_glass():
             return [("class:accent", self._folder()), ("class:bad" if failed else "", f" {look.arrow()} ")]
         shapes = glass_prompt.has_shapes()
-        pieces = self.facts.pieces(os.getcwd(), shutil.get_terminal_size().columns, shapes)
+        pieces = self.facts.pieces(dirs.current_folder(), shutil.get_terminal_size().columns, shapes)
         if self.cfg.get("header_enabled", False) and len(pieces) > 1 and re.fullmatch(r"\d\d:\d\d", pieces[-1]):
             pieces.pop()  # the status bar has a clock
         return glass_prompt.draw(pieces, failed, shapes)
@@ -352,7 +352,7 @@ class SmartShell:
         return ""  # nothing to say is better than a filler
 
     def _plain_english_error(self, line: str, returncode: int, folder: str | None = None) -> str:
-        return explain_failure(line, returncode, cwd=folder or os.getcwd())
+        return explain_failure(line, returncode, cwd=folder or dirs.current_folder())
 
     def _plain_english_cd_error(self, target: str, exc: OSError) -> str:
         expanded = os.path.expanduser(target)
@@ -384,22 +384,23 @@ class SmartShell:
         return risk_reason(line) is not None
 
     def _change_folder(self, folder: str) -> None:
-        before = os.getcwd()
-        os.chdir(folder)
+        before = dirs.current_folder()
+        os.chdir(folder if os.path.isdir(before) else os.path.normpath(os.path.join(before, folder)))
         self.previous_folder = before
+        os.environ["PWD"] = os.getcwd()  # what is left of it when the folder is deleted
         if self.cfg.get("folder_jump_enabled", True):
-            dirs.add_folder(os.getcwd())
+            dirs.add_folder(dirs.current_folder())
 
     def _follow(self, folder: str) -> None:
         """Go where a line such as `cd build && make` ended up."""
-        if folder and folder != os.getcwd():
+        if folder and folder != dirs.current_folder():
             try:
                 self._change_folder(folder)
             except OSError:
                 pass
 
     def _jump(self, words: list[str]) -> None:
-        found = dirs.find_folder(words, cwd=os.getcwd())
+        found = dirs.find_folder(words, cwd=dirs.current_folder())
         if not found:
             print(f"j: no visited folder matches '{' '.join(words)}'" if words else "j: say part of its name: j api")
             return
@@ -496,15 +497,15 @@ class SmartShell:
         if self.open_failure and self.cfg.get("fix_memory_enabled", True):
             line, _, folder, _ = self.open_failure
             known = fixes.best_fix(line, folder, self._denylist())[0]
-            fix = (line, known) if known and folder == os.getcwd() else None
-        past = history.load(os.getcwd(), self._denylist(), self.learning_store.data_path)
-        self.next_line = search.open_search(search.Finder(os.getcwd(), self.cfg, past, fix), query, prompt=self._prompt()) or typed
+            fix = (line, known) if known and folder == dirs.current_folder() else None
+        past = history.load(dirs.current_folder(), self._denylist(), self.learning_store.data_path)
+        self.next_line = search.open_search(search.Finder(dirs.current_folder(), self.cfg, past, fix), query, prompt=self._prompt()) or typed
 
     def _history(self, query: str) -> None:
         if not self.cfg.get("history_search_enabled", True):
             print(history.OFF)
             return
-        past = history.load(os.getcwd(), self._denylist(), self.learning_store.data_path)
+        past = history.load(dirs.current_folder(), self._denylist(), self.learning_store.data_path)
         if past:
             self.next_line = history.search(past, query, cfg=self.cfg) or ""
         else:
@@ -512,7 +513,7 @@ class SmartShell:
 
     def _finished(self, line: str, code: int, errors: str = "") -> None:
         """After every command: remember it for `why`, and notice when something fixed an earlier failure."""
-        self.last_failure = (line, code, os.getcwd(), errors) if code else None
+        self.last_failure = (line, code, dirs.current_folder(), errors) if code else None
         if not code:
             self.last_success = line
         if code and code != 130:
@@ -520,7 +521,7 @@ class SmartShell:
         elif self.open_failure and self.open_failure[0] == line:
             self.open_failure = None
         if self.cfg.get("fix_memory_enabled", True):
-            self.fix_tracker.ran(line, code, os.getcwd(), self._denylist())
+            self.fix_tracker.ran(line, code, dirs.current_folder(), self._denylist())
 
     def _meaning(self, failure: tuple[str, int, str, str]) -> tuple[str, str]:
         """What a failure means, and what to try when the error text says so."""
@@ -646,7 +647,7 @@ class SmartShell:
             return
         self.learning_store.record_success(
             line=line,
-            cwd=str(Path.cwd()),
+            cwd=dirs.current_folder(),
             previous_base=self.last_successful_base,
             seconds=seconds,
         )
@@ -661,7 +662,7 @@ class SmartShell:
             needle = target_path.name
         else:
             relative = Path(expanded)
-            parent = (Path.cwd() / relative).parent
+            parent = (Path(dirs.current_folder()) / relative).parent
             needle = relative.name
 
         if not parent.is_dir() or not needle:
@@ -696,7 +697,7 @@ class SmartShell:
                 return False
             return self._cd(f"cd {shlex.quote(meant)}", meant)
         if back:
-            print(os.getcwd())
+            print(dirs.current_folder())
         self._record_learning(line)
         self._finished(line, 0)
         return True
@@ -718,14 +719,14 @@ class SmartShell:
         if parts[0] == "cd" and not _NEEDS_A_SHELL.search(line) and len(parts) <= 2 and not _open_quote(line):
             return self._cd(line, parts[1] if len(parts) > 1 else str(Path.home()))
 
-        if self.cfg.get("undo_enabled", True) and trash.uses_rm(line):
+        if self.cfg.get("undo_enabled", True) and os.path.isdir(dirs.current_folder()) and trash.uses_rm(line):
             removal = trash.parse_rm(line)
             if removal:
                 return self._remove(line, removal)
             print("Note: undo does not cover this line.")
 
         if self.cfg.get("project_checks_enabled", True):
-            for warning in find_warnings(line, os.getcwd(), self.shown_warnings):
+            for warning in find_warnings(line, dirs.current_folder(), self.shown_warnings):
                 print(f"Heads up: {warning}")
 
         if parts[0] in _LASTS_ONE_LINE and "forgotten" not in self.shown_warnings:
@@ -799,7 +800,7 @@ class SmartShell:
         if self.waiting and not self.session.default_buffer.text:
             self.session.default_buffer.suggestion = Suggestion(self.waiting)
         if self._on_glass():
-            self.facts.look_again(os.getcwd(), self.session.app.invalidate)
+            self.facts.look_again(dirs.current_folder(), self.session.app.invalidate)
 
     def _loop(self) -> int:
         self._show_banner()
@@ -887,7 +888,7 @@ class SmartShell:
                     continue
 
             if self.cfg.get("secret_check_enabled", True):
-                found = leaks.find(line, os.getcwd())
+                found = leaks.find(line, dirs.current_folder())
                 if found:
                     print("Careful: this commit would save something private in git.")
                     for text in found[:5]:
