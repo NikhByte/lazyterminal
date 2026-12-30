@@ -14,7 +14,7 @@ from .config import ensure_config
 from .dirs import current_folder
 from .personalization import is_sensitive_command
 from .safety import risk_reason, split_commands, strip_prefixes
-from .storage import DATA_DIR, read_json, update_json
+from .storage import DATA_DIR, number, read_json, update_json
 
 FIXES_PATH = DATA_DIR / "fixes.json"
 MAX_REMEMBERED = 300  # failed commands, over all folders
@@ -84,7 +84,7 @@ def _folders(data: dict) -> dict[str, dict[str, dict]]:
 
 def _trim(folders: dict[str, dict[str, dict]]) -> dict[str, dict[str, dict]]:
     def last_used(fixes: dict) -> float:
-        return max((float(e.get("last", 0)) for e in fixes.values()), default=0.0)
+        return max((number(e.get("last")) for e in fixes.values()), default=0.0)
 
     all_failed = [(last_used(fixes), f, cmd) for f, failed in folders.items() for cmd, fixes in failed.items()]
     for _, folder, cmd in sorted(all_failed, reverse=True)[MAX_REMEMBERED:]:
@@ -100,7 +100,7 @@ def _count(folder: str, failed: str, fixes: list[str], kind: str, path: Path | N
             if kind == "missed" and fix not in known:
                 continue
             entry = known.setdefault(fix, {"worked": 0, "missed": 0})
-            entry[kind] = int(entry.get(kind, 0)) + 1
+            entry[kind] = int(number(entry.get(kind))) + 1
             if kind == "worked":
                 entry["last"] = now + n / 1000  # of several, the one right before the success is the likeliest
         if not known:
@@ -158,8 +158,8 @@ def learn(text: str, denylist: list[str], path: Path | None = None) -> None:
 
 
 def _best(known: dict) -> tuple[str, dict] | None:
-    good = [(fix, e) for fix, e in known.items() if int(e.get("worked", 0)) > int(e.get("missed", 0))]
-    return max(good, key=lambda item: (int(item[1]["worked"]), float(item[1].get("last", 0))), default=None)
+    good = [(fix, e) for fix, e in known.items() if number(e.get("worked")) > number(e.get("missed"))]
+    return max(good, key=lambda item: (item[1]["worked"], number(item[1].get("last"))), default=None)
 
 
 def best_fix(line: str, folder: str, denylist: list[str], path: Path | None = None) -> tuple[str, int]:

@@ -12,7 +12,7 @@ from datetime import date
 from pathlib import Path
 from unittest.mock import patch
 
-from smartsh import dirs, stats, trash
+from smartsh import dirs, fixes, stats, trash
 
 
 class DamagedCase(unittest.TestCase):
@@ -64,6 +64,16 @@ class TrashTests(DamagedCase):
             trash.purge(30)
             self.assertEqual(trash.undo(), 1)
         self.assertIn("Restored", out.getvalue())
+
+
+class FixesTests(DamagedCase):
+    def test_counts_that_are_no_numbers(self) -> None:
+        self.write({"folders": {"/w": {"npm start": {"npm i": {"worked": "x", "last": []}, "npm ci": {"worked": 2, "missed": "y"}}}}})
+        self.assertEqual(fixes.best_fix("npm start", "/w", [], self.file), ("npm ci", 2))
+        tracker = fixes.FixTracker()
+        for line, code in (("npm start", 1), ("npm i", 0), ("npm start", 0)):
+            tracker.ran(line, code, "/w", [], self.file)
+        self.assertEqual(json.loads(self.file.read_text())["folders"]["/w"]["npm start"]["npm i"]["worked"], 1)
 
 
 if __name__ == "__main__":
