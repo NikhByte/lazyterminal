@@ -6,7 +6,9 @@ import os
 import re
 import shlex
 import shutil
+import signal
 import subprocess
+import threading
 import time
 import difflib
 from pathlib import Path
@@ -40,7 +42,7 @@ from .personalization import (
     is_sensitive_command,
 )
 from .private import gives_secret
-from .safety import risk_reason
+from .safety import risk_reason, strip_prefixes
 from .subcommands import SUBCOMMANDS
 
 HISTORY_PATH = Path.home() / ".local" / "share" / "smartsh" / "history"
@@ -717,7 +719,14 @@ class SmartShell:
         shell = next((s for s in (os.environ.get("SHELL"), "/bin/bash") if s and shutil.which(s)), "/bin/sh")
         change = moves.begin(line) if self.cfg.get("undo_enabled", True) else None
         started = time.monotonic()
-        code, errors, folder = runner.run_and_follow(shell, line, self.cfg.get("error_reading_enabled", False))
+        own_colours = look.fills_the_window(strip_prefixes(parts)[0])
+        if own_colours:
+            look.undress(self.theme)
+        try:
+            code, errors, folder = runner.run_and_follow(shell, line, self.cfg.get("error_reading_enabled", False))
+        finally:
+            if own_colours:
+                look.dress(self.theme)
         seconds = self.took = time.monotonic() - started
         replaced = moves.finish(change) if change else 0
         if change:
@@ -752,6 +761,12 @@ class SmartShell:
             pass
 
     def run(self) -> int:
+        def stop(number: int, _) -> None:  # so that the colours are given back below
+            raise SystemExit(128 + number)
+
+        if threading.current_thread() is threading.main_thread():
+            for number in (signal.SIGTERM, signal.SIGHUP):
+                signal.signal(number, stop)
         self._use_theme()
         try:
             return self._loop()

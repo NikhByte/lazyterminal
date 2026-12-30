@@ -21,6 +21,11 @@ _GLASS_END = (31, 27, 24)  # the background
 BASE = "#1f1b18"
 GLASS_INK, GLASS_DIM = "#f3e9dd", "#c2b4a5"  # a little lighter than on the plain background
 _ANSI = {"accent": "36", "dim": "90", "bad": "31", "good": "32", "bold": "1"}
+# these fill the window with a theme of their own, made for the colours that you chose
+_FULL_SCREEN = set(
+    "vim vi nvim nano emacs micro hx helix kak less more man most bat top htop btop atop k9s lazygit lazydocker tig ranger yazi nnn mc "
+    "fzf tmux screen zellij ssh mosh".split()
+)
 _KNOWN_VARIABLES = ("VTE_VERSION", "KITTY_WINDOW_ID", "GHOSTTY_RESOURCES_DIR", "KONSOLE_VERSION", "ALACRITTY_WINDOW_ID", "WEZTERM_PANE")
 _KNOWN_PROGRAMS = {"iTerm.app", "WezTerm", "ghostty", "vscode"}
 
@@ -93,8 +98,15 @@ def dress(theme: str) -> None:
 def undress(theme: str) -> None:
     """Give the terminal its own colours back."""
     if theme == WARM and sys.stdout.isatty():
-        sys.stdout.write("\x1b]104;8\x07\x1b]110\x07\x1b]111\x07\x1b]112\x07")
-        sys.stdout.flush()
+        try:
+            sys.stdout.write("\x1b]104;8\x07\x1b]110\x07\x1b]111\x07\x1b]112\x07")
+            sys.stdout.flush()
+        except OSError:  # the window is gone already
+            pass
+
+
+def fills_the_window(words: list[str]) -> bool:
+    return bool(words) and (words[0].rsplit("/", 1)[-1] in _FULL_SCREEN or words[:2] in (["git", "log"], ["git", "diff"], ["git", "show"]))
 
 
 def shorten(text: str, width: int) -> str:
