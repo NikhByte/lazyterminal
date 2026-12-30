@@ -34,7 +34,7 @@ def default_config() -> dict:
         "secret_check_enabled": True,
         "saved_commands_enabled": True,
         "glass_prompt_enabled": True,
-        "header_enabled": True,
+        "header_enabled": False,
         "search_enabled": True,
         "search_details_enabled": False,
         "menu_while_typing_enabled": False,

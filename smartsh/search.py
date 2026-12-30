@@ -6,12 +6,11 @@ the chosen one on the prompt; nothing is run from here. Tab shows what the selec
 
 from __future__ import annotations
 
-import asyncio
 import os
 import sys
 from dataclasses import dataclass, field
 from datetime import date, datetime
-from typing import Callable, Iterable
+from typing import Iterable
 
 from prompt_toolkit.application import Application
 from prompt_toolkit.key_binding import KeyBindings
@@ -282,7 +281,7 @@ class Screen:
 
 
 def open_search(
-    finder: Finder, query: str = "", input=None, output=None, every_second: Callable[[], None] | None = None,
+    finder: Finder, query: str = "", input=None, output=None,
     prompt: Fragments | None = None,
 ) -> str | None:
     """Show it under the prompt. Returns the chosen line, or None when it was closed."""
@@ -353,13 +352,7 @@ def open_search(
         key_bindings=kb, style=look.style(theme), color_depth=look.depth(theme), erase_when_done=True, input=input, output=output,
     )
     app.ttimeoutlen = 0.05  # Esc closes it right away
-
-    async def tick() -> None:
-        while every_second:
-            await asyncio.sleep(1)
-            every_second()
-
-    return app.run(pre_run=lambda: app.create_background_task(tick()))
+    return app.run()
 
 
 def search_main(args: list[str]) -> int:

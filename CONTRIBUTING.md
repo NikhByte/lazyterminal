@@ -29,7 +29,7 @@ All tests should pass before and after your change. CI runs them on Python 3.10 
 | `smartsh/private.py` | Passwords and keys in a command, which are never stored |
 | `smartsh/checks.py` | Warnings before a project command that will likely fail |
 | `smartsh/prompt.py` | The prompt on glass, and what it shows |
-| `smartsh/header.py` | The line at the top: time, processor, memory, network, battery, disk |
+| `smartsh/header.py` | The status bar: time, processor, memory, network, battery, disk |
 | `smartsh/search.py`, `smartsh/look.py` | The search under the prompt and its explanation; colours |
 | `smartsh/notice.py` | Telling when a long command has finished |
 | `smartsh/leaks.py`, `smartsh/saved.py` | The check for secrets before a commit; saved commands with blanks |

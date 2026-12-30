@@ -304,20 +304,16 @@ The command still runs. Each warning is shown once per folder until you leave th
 - kitty, Ghostty and WezTerm draw the round ends and icons themselves. Other terminals get straight ends, whatever the font.
 - In a narrow window the last pieces are left out. `smartsh set glass_prompt_enabled off` gives the short prompt.
 
-### The line at the top
+### The status bar
 
 ```text
- TIME 16:22:12    CPU  15% (57°C)    RAM 12.9G (57%)    NET ↓195K/s ↑35K/s    BAT 80%    DISK 74%    UP 2h 7m
+ TIME 16:22:12   CPU  15% (57°C)   RAM 12.9G (57%)   NET ↓195K/s ↑35K/s   BAT 80%   DISK 74%   UP 2h 7m
 ```
 
-- The `smartsh` shell shows it at the top of the window while the prompt waits, and updates it every second.
-- It steps aside while a command runs, so programs have the whole window and no line of output is lost.
-- In a narrow window it shows less. A menu or a very long line also takes its place until the next prompt.
-- When you change the size of the window while it is there, one old copy can stay in the scrollback.
-- It is shown in GNOME Terminal, Ptyxis and others with the same engine (VTE), in kitty and in tmux. In other terminals it is
-  left out, because it was not tested there.
-- Linux shows everything it can find; macOS shows the time, the load and the disk.
-- Everything is read on your computer and nothing is stored. Turn it off with `smartsh set header_enabled off`.
+- `smartsh set header_enabled on` puts it below the prompt of the `smartsh` shell, updated every second. It is off by default.
+- It goes away while a command runs, so nothing of it ends up in your output.
+- In a narrow window it shows less. macOS shows the time, the load and the disk.
+- Everything is read on your computer and nothing is stored.
 
 ### The look
 
@@ -403,7 +399,7 @@ on/off. Run `smartsh reload` inside the shell after editing it.
 | `saved_commands_enabled` | `save NAME COMMAND` and `@NAME` |
 | `secret_check_enabled` | Looking for passwords and keys before `git commit` |
 | `glass_prompt_enabled` | The prompt on glass, with git branch, language version and time |
-| `header_enabled` | The line at the top of the `smartsh` shell |
+| `header_enabled` | The status bar of the `smartsh` shell. Off by default |
 | `search_enabled` | The search with Ctrl+K and `smartsh search` |
 | `search_details_enabled` | The explanation beside the search. `Tab` changes it |
 | `menu_while_typing_enabled` | The menu of suggestions opens by itself while you type. Off by default: `Tab` opens it |

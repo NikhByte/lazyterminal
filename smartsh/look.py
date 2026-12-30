@@ -61,7 +61,7 @@ def style(theme: str):
         c = _WARM
         return Style.from_dict({
             "accent": c["accent"], "dim": c["dim"], "bad": c["bad"], "good": c["good"], "glass-dim": GLASS_DIM, "pick": f"bg:{c['pick']}",
-            "auto-suggestion": GLASS_DIM,
+            "auto-suggestion": GLASS_DIM, "bottom-toolbar": "noreverse",
             "completion-menu": f"bg:{c['pick']} {c['ink']}",
             "completion-menu.completion": f"bg:{c['pick']} {c['ink']}",
             "completion-menu.completion.current": f"bg:{c['accent']} {c['base']} noreverse",
@@ -71,7 +71,7 @@ def style(theme: str):
         })
     return Style.from_dict({
         "accent": "ansicyan", "dim": "ansibrightblack", "bad": "ansired", "good": "ansigreen", "pick": "bold",
-        "auto-suggestion": "ansibrightblack",
+        "auto-suggestion": "ansibrightblack", "bottom-toolbar": "noreverse",
     })
 
 
