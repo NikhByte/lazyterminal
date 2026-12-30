@@ -286,7 +286,7 @@ class SmartShell:
         return look.short_folder(os.getcwd(), shutil.get_terminal_size().columns)
 
     def _prompt(self) -> list[tuple[str, str]]:
-        failed = self.last_failure is not None
+        failed = self.last_failure is not None and self.last_failure[1] != 130  # Ctrl+C is a choice
         if not self._on_glass():
             return [("class:accent", self._folder()), ("class:bad" if failed else "", f" {look.arrow()} ")]
         shapes = glass_prompt.has_shapes()
@@ -658,6 +658,40 @@ class SmartShell:
         candidates = [entry.name for entry in parent.iterdir() if entry.is_dir()]
         return difflib.get_close_matches(needle, candidates, n=5, cutoff=0.5)
 
+    def _cd(self, line: str, target: str) -> bool:
+        back = target == "-"
+        if back and not self.previous_folder:
+            return self._cd_failed(line, "There is no previous folder yet.")
+        folder = os.path.expanduser(self.previous_folder if back else target)
+        try:
+            self._change_folder(folder)
+        except OSError as exc:
+            if not self.cfg.get("error_explain_enabled", True):
+                print(f"cd: {exc}")
+                self._finished(line, 1)
+                return False
+            similar = self._cd_suggestions(folder)
+            meaning = self._plain_english_cd_error(folder, exc)
+            parent = os.path.dirname(folder.rstrip("/"))
+            if len(similar) != 1:
+                return self._cd_failed(line, meaning, f"Similar: {', '.join(similar)}" if similar else "")
+            meant = os.path.join(parent, similar[0])
+            if self.cfg.get("confirm_guesses", True) and not self._ask(f"{meaning} Did you mean: cd {shlex.quote(meant)}"):
+                self._finished(line, 1)
+                return False
+            return self._cd(f"cd {shlex.quote(meant)}", meant)
+        if back:
+            print(os.getcwd())
+        self._record_learning(line)
+        self._finished(line, 0)
+        return True
+
+    def _cd_failed(self, line: str, meaning: str, advice: str = "") -> bool:
+        rows = [[("bad", look.cross()), ("", f" {meaning}")]] + ([[("dim", f"  {advice}")]] if advice else [])
+        print("\n".join(look.card(rows, self.theme)))
+        self._finished(line, 1)
+        return False
+
     def _run_external(self, line: str) -> bool:
         try:
             parts = shlex.split(line)
@@ -667,45 +701,7 @@ class SmartShell:
             return False
 
         if parts[0] == "cd" and not _NEEDS_A_SHELL.search(line) and len(parts) <= 2 and not _open_quote(line):
-            target = parts[1] if len(parts) > 1 else str(Path.home())
-            back = target == "-"
-            if back:
-                target = self.previous_folder or "."
-            try:
-                self._change_folder(os.path.expanduser(target))
-                self._record_learning(line)
-                if back:
-                    print(os.getcwd())
-                return True
-            except OSError as exc:
-                print(f"cd: {exc}")
-                if self.cfg.get("error_explain_enabled", True):
-                    print(f"explain: {self._plain_english_cd_error(target, exc)}")
-                suggestions = self._cd_suggestions(target)
-                if suggestions:
-                    expanded = os.path.expanduser(target)
-                    rel = Path(expanded)
-                    parent = Path(expanded).parent if Path(expanded).is_absolute() else (Path.cwd() / rel).parent
-                    if len(suggestions) == 1:
-                        suggested_path = parent / suggestions[0]
-                        try:
-                            self._change_folder(str(suggested_path))
-                            corrected = f"cd {suggested_path}"
-                            self._record_learning(corrected)
-                            print(f"autocorrect [cd]: {target} -> {suggested_path}")
-                            print(f"Changed directory to: {suggested_path}")
-                            return True
-                        except OSError as inner_exc:
-                            print(f"cd: {inner_exc}")
-                            if self.cfg.get("error_explain_enabled", True):
-                                print(f"explain: {self._plain_english_cd_error(str(suggested_path), inner_exc)}")
-                    else:
-                        print("Similar directories:")
-                        for idx, item in enumerate(suggestions, start=1):
-                            print(f"  {idx}. {item}")
-                elif self.cfg.get("error_explain_enabled", True):
-                    print("explain: No similar directories found.")
-                return False
+            return self._cd(line, parts[1] if len(parts) > 1 else str(Path.home()))
 
         if self.cfg.get("undo_enabled", True) and trash.uses_rm(line):
             removal = trash.parse_rm(line)

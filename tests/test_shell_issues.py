@@ -49,6 +49,50 @@ class TypingTests(ShellCase):
         self.assertEqual(self.shell.last_failure[0], "git commit -m 'x")
         self.assertNotEqual(self.shell.last_failure[1], 0)
 
+    def test_ctrl_c_does_not_turn_the_arrow_red(self) -> None:
+        def arrow() -> str:
+            return self.shell._prompt()[-1][0]
+
+        fine = arrow()
+        for code, red in ((130, False), (1, True), (0, False)):
+            self.shell._finished("x", code)
+            self.assertEqual(arrow() != fine, red, code)
+
+
+class CdTests(ShellCase):
+    def setUp(self) -> None:
+        super().setUp()
+        for name in ("docs", "other one", "BotControl", "BotController"):
+            (self.dir / name).mkdir()
+
+    def test_a_failure_counts_as_one(self) -> None:
+        self.shell._finished("make", 2)
+        text = self.type("cd /nope/x")
+        self.assertIn("does not exist", text)
+        self.assertEqual(self.shell.last_failure[:2], ("cd /nope/x", 1))
+        self.type("cd docs")
+        self.assertIsNone(self.shell.last_failure)
+        self.assertIn("Similar: BotCont", self.type("cd ../BotControll"))
+
+    def test_back_without_a_previous_folder(self) -> None:
+        self.assertIn("no previous folder yet", self.type("cd -"))
+        self.assertEqual(self.shell.last_failure[1], 1)
+        self.assertIn(str(self.dir), self.type("cd docs", "cd -"))
+        self.assertEqual(os.getcwd(), str(self.dir))
+
+    def test_a_guess_asks_first(self) -> None:
+        for typed, ends in (("cd dcos", "docs"), ("cd 'other oen'", "other one"), (f"cd {self.dir}/dcos", "docs")):
+            for answer in (False, True):
+                os.chdir(self.dir)
+                with patch.object(self.shell, "_ask", return_value=answer) as asked:
+                    self.type(typed)
+                asked.assert_called_once()
+                self.assertEqual(os.getcwd(), str(self.dir / ends) if answer else str(self.dir))
+        self.shell.cfg["confirm_guesses"] = False
+        os.chdir(self.dir)
+        self.shell._run_external("cd dcos")
+        self.assertEqual(os.getcwd(), str(self.dir / "docs"))
+
 
 if __name__ == "__main__":
     unittest.main()
