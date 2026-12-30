@@ -384,8 +384,8 @@ class ShellTests(unittest.TestCase):
     def test_picking_a_suggestion_replaces_everything_typed(self) -> None:
         for typed in ("git ", "  git st", "git"):
             completions = shell_mod.SmartCompleter(self.shell).get_completions(Document(typed), None)
-            pick = next(c for c in completions if c.text == "git status")
-            self.assertEqual(typed[: len(typed) + pick.start_position] + pick.text, "git status")
+            pick = next(c for c in completions if c.text in {"git status", "status"})
+            self.assertEqual(typed[: len(typed) + pick.start_position] + pick.text, typed[: len(typed) - len(typed.lstrip())] + "git status" if typed.endswith("st") else "git status")
 
     def test_jump_and_builtins(self) -> None:
         (self.root / "other").mkdir()

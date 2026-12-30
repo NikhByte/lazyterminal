@@ -97,7 +97,7 @@ beyond typos.
   labelled with where it came from: your `package.json` scripts (with npm, pnpm, yarn or bun), `make` targets,
   `pytest` and `pip install` for Python, `cargo`, `go`, `docker compose`, and git commands with your current
   branch. Type `smartsh here` to see what it found. Turn it off with `folder_suggestions_enabled` in the config.
-- **Suggestions.** Press `Ctrl+Space` for a menu. Your own history is ranked first, then the rest
+- **Suggestions.** `Tab` completes commands, subcommands, files and folders. Press `Ctrl+Space` for a menu. Your own history is ranked first, then the rest
   of what is on your `PATH`. Ghost text from history shows as you type.
 - **Short explanations.** A one-line hint on the right says what the command you are typing does.
   When a command fails, a line below it says what the exit code means, like "Command not found. Check spelling or install it."
