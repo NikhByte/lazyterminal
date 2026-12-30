@@ -91,34 +91,40 @@ def _committed_paths(words: list[str]) -> list[str]:
     return paths
 
 
-def _what_goes_in(line: str) -> tuple[list[str], bool, list[str]] | None:
-    """(files named by the commit, takes all changed files, paths of a `git add` before it). None when this is no plain commit here."""
-    added: list[str] = []
+def _what_goes_in(line: str, folder: str) -> tuple[str, list[str], bool, list[str]] | None:
+    """(folder, files named by the commit, takes all changed files, paths of a `git add` before it). None when
+    this is no plain commit here."""
+    added: list[tuple[str, str]] = []  # folder, path
     for typed in split_commands(line):
         words, _ = strip_prefixes(typed)
         if not words:
             continue
         if words[0] in _CHANGES_PLACE:
             return None
-        if words[0] != "git" or len(words) < 2:
+        if words[0] != "git":
             continue
-        if words[1] == "add":
-            paths = [w for w in words[2:] if not w.startswith("-")]
-            added += paths or ["."]
-        elif words[1] == "commit":
-            if "--dry-run" in words or "--help" in words:
+        where, rest = folder, words[1:]
+        while len(rest) > 1 and rest[0] in {"-C", "-c"}:  # git -C folder commit
+            where, rest = os.path.join(where, os.path.expanduser(rest[1])) if rest[0] == "-C" else where, rest[2:]
+        if rest[:1] == ["add"]:
+            paths = [w for w in rest[1:] if not w.startswith("-")]
+            whole = {"-A", "--all", "-u", "--update"} & set(rest)
+            added += [(where, path) for path in paths or ([":/"] if whole else ["."])]
+        elif rest[:1] == ["commit"]:
+            if "--dry-run" in rest or "--help" in rest:
                 return None
-            short = "".join(w[1:].split("m")[0] for w in words[2:] if re.match(r"-[a-z]+$", w))
-            return _committed_paths(words[2:]), "a" in short or "--all" in words, added
+            short = "".join(w[1:].split("m")[0] for w in rest[1:] if re.match(r"-[a-z]+$", w))
+            here = [path for place, path in added if place == where]
+            return where, _committed_paths(rest[1:]), "a" in short or "--all" in rest, here
     return None
 
 
 def find(line: str, folder: str) -> list[str]:
     """Where the commit would add a secret: "config.py:12 holds a password or key"."""
-    plan = _what_goes_in(line)
+    plan = _what_goes_in(line, folder)
     if not plan:
         return []
-    named, everything, paths = plan
+    folder, named, everything, paths = plan
     deadline = time.monotonic() + TIME_LIMIT
     options = ["-U0", "--no-color", "--no-ext-diff", "--no-textconv", "--diff-filter=d"]
     lines = _added_lines(_git(["diff", "--cached", *options], folder, deadline))

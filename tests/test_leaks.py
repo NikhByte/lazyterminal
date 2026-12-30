@@ -98,6 +98,18 @@ class LeakTests(unittest.TestCase):
             self.assertEqual(leaks.find(line, str(self.dir)), ["app.py:2 holds an access key or token"], line)
         self.assertEqual(leaks.find("git commit -m app.py", str(self.dir)), [])
 
+    def test_in_another_folder(self) -> None:
+        self.write("app.py", f"one\nkey = {AWS}\n")
+        with tempfile.TemporaryDirectory() as other:
+            self.assertEqual(len(leaks.find(f"git -C {self.dir} commit -am x", other)), 1)
+            self.assertEqual(len(leaks.find(f"git -C {self.dir} add app.py && git -C {self.dir} -c a.b=c commit -m x", other)), 1)
+
+    def test_add_all_in_a_subfolder_takes_the_whole_repository(self) -> None:
+        (self.dir / "sub").mkdir()
+        self.write("new.py", f"key = {AWS}\n")
+        self.assertEqual(len(leaks.find("git add -A && git commit -m x", str(self.dir / "sub"))), 1)
+        self.assertEqual(leaks.find("git add . && git commit -m x", str(self.dir / "sub")), [])
+
 
 if __name__ == "__main__":
     unittest.main()
