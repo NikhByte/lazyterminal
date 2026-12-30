@@ -152,5 +152,12 @@ class FolderTroubleTests(ShellCase):
         self.assertEqual(os.getcwd(), str(self.dir))
 
 
+class ReloadAndExitTests(ShellCase):
+    def test_reload_applies_the_theme(self) -> None:
+        with patch.object(self.shell, "_use_theme") as used, redirect_stdout(io.StringIO()):
+            self.shell._run_builtin("smartsh reload")
+        used.assert_called_once()
+
+
 if __name__ == "__main__":
     unittest.main()

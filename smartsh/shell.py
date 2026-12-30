@@ -467,6 +467,7 @@ class SmartShell:
             self.learning_store.decay_days = float(self.cfg.get("learning_decay_days", 30))
             self.command_cache = self._build_command_cache()
             self.session.completer = SmartCompleter(self)
+            self._use_theme()
             print("Reloaded config and command cache.")
             return True
         if line == "smartsh learning status":
