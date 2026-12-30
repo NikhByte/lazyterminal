@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import sys
 
 from . import config
@@ -38,10 +37,7 @@ VALUES = {"on": True, "off": False}
 
 
 def store(name: str, value: object) -> None:
-    cfg = config.ensure_config()
-    cfg[name] = value
-    config.keep_broken()
-    config.CONFIG_PATH.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
+    config.change_config(lambda cfg: cfg.update({name: value}))
 
 
 def theme_main(args: list[str]) -> int:

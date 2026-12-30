@@ -37,12 +37,13 @@ def update_json(path: Path, change: Callable[[dict], None]) -> bool:
                 fcntl.flock(lock, fcntl.LOCK_EX)
             data = read_json(path)
             change(data)
-            fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=path.name)
+            real = path.resolve()  # a link, as in a dotfiles folder, stays a link
+            fd, tmp = tempfile.mkstemp(dir=real.parent, prefix=real.name)
             try:
                 with os.fdopen(fd, "w", encoding="utf-8") as out:
                     json.dump(data, out, indent=2)
                     out.write("\n")
-                os.replace(tmp, path)
+                os.replace(tmp, real)
             except BaseException:
                 os.unlink(tmp)
                 raise

@@ -7,8 +7,10 @@ import shutil
 import sys
 from copy import deepcopy
 from pathlib import Path
+from typing import Callable
 
 from .defaults import COMMON_COMMANDS, DEFAULT_SENSITIVE_PATTERNS, DEFAULT_TYPO_MAP
+from .storage import update_json
 
 CONFIG_DIR = Path.home() / ".config" / "smartsh"
 CONFIG_PATH = CONFIG_DIR / "config.json"
@@ -82,12 +84,25 @@ def _merge_with_defaults(cfg: dict) -> dict:
     return merged
 
 
+def change_config(change: Callable[[dict], None]) -> dict:
+    """Change the file as it is now, so that two terminals never undo each other's settings."""
+    result: dict = {}
+
+    def apply(data: dict) -> None:
+        keep_broken()
+        merged = _merge_with_defaults(data)
+        change(merged)
+        data.clear()
+        data.update(merged)
+        result.update(merged)
+
+    update_json(CONFIG_PATH, apply)
+    return result
+
+
 def ensure_config() -> dict:
-    CONFIG_DIR.mkdir(parents=True, exist_ok=True)
     if not CONFIG_PATH.exists():
-        cfg = default_config()
-        CONFIG_PATH.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
-        return cfg
+        return change_config(lambda cfg: None)
     return load_config()
 
 
@@ -111,13 +126,9 @@ def load_config() -> dict:
         if not isinstance(loaded, dict):
             raise json.JSONDecodeError("config must be object", "", 0)
         merged = _merge_with_defaults(loaded)
-        if merged != loaded:
-            CONFIG_PATH.write_text(json.dumps(merged, indent=2) + "\n", encoding="utf-8")
-        return merged
+        return merged if merged == loaded else change_config(lambda cfg: None)
     except json.JSONDecodeError as error:  # left as it is, so that it can be put right
         print(f"smartsh: {CONFIG_PATH} has a mistake at line {error.lineno}, so the default settings are used.", file=sys.stderr)
         return default_config()
     except OSError:
-        cfg = default_config()
-        CONFIG_PATH.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
-        return cfg
+        return change_config(lambda cfg: None)

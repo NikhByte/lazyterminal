@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import io
 import json
+import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -17,14 +20,15 @@ class ConfigCase(unittest.TestCase):
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.path = Path(tmp.name) / "smartsh" / "config.json"
+        self.home = Path(tmp.name)
+        self.path = self.home / ".config" / "smartsh" / "config.json"
         for name, value in (("CONFIG_DIR", self.path.parent), ("CONFIG_PATH", self.path)):
             p = patch.object(config, name, value)
             p.start()
             self.addCleanup(p.stop)
 
     def write(self, text: str | bytes) -> None:
-        self.path.parent.mkdir(exist_ok=True)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
         self.path.write_bytes(text if isinstance(text, bytes) else text.encode())
 
     def load(self) -> tuple[dict, str]:
@@ -48,6 +52,28 @@ class BrokenFileTests(ConfigCase):
             self.assertEqual(settings.set_main(["stats_enabled", "off"]), 0)
         self.assertIn("terminal", self.path.with_name("config.json.broken").read_text())
         self.assertFalse(json.loads(self.path.read_text())["stats_enabled"])
+
+
+class SeveralTerminalsTests(ConfigCase):
+    def test_no_setting_is_lost(self) -> None:
+        self.write('{"typo_map": {"mine": "ls"}}')
+        code = "import sys; from smartsh import settings\nfor n in range(25): settings.store(sys.argv[1], n % 2 == 1)"
+        env = {**os.environ, "HOME": str(self.home), "PYTHONPATH": str(Path(config.__file__).parent.parent)}
+        names = ["stats_enabled", "undo_enabled", "notice_enabled"]
+        for process in [subprocess.Popen([sys.executable, "-c", code, name], env=env) for name in names]:
+            self.assertEqual(process.wait(), 0)
+        found = json.loads(self.path.read_text())
+        self.assertEqual(found["typo_map"].get("mine"), "ls")
+        self.assertFalse(any(found[name] for name in names))
+
+    def test_a_linked_file_stays_a_link(self) -> None:
+        real = self.home / "dotfiles.json"
+        real.write_text('{"theme": "terminal"}')
+        self.path.parent.mkdir(parents=True)
+        self.path.symlink_to(real)
+        settings.store("stats_enabled", False)
+        self.assertTrue(self.path.is_symlink())
+        self.assertFalse(json.loads(real.read_text())["stats_enabled"])
 
 
 if __name__ == "__main__":
