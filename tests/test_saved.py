@@ -66,6 +66,7 @@ class SavedTests(unittest.TestCase):
         self.assertIn("It was: du", cli("saved", "remove", "big")[1])
         self.assertEqual(cli("saved", "remove", "big")[0], 1)
         self.assertEqual(cli("save", "x")[0], 2)
+        self.assertEqual(cli("saved", "remove"), (2, "usage: smartsh saved remove NAME\n"))
         with patch.object(saved, "ensure_config", return_value={"saved_commands_enabled": False}):
             for line in (["save", "x", "ls"], ["saved"]):
                 self.assertEqual(cli(*line), (1, saved.OFF + "\n"))

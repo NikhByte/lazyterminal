@@ -115,6 +115,9 @@ def saved_main(args: list[str]) -> int:
         update_json(SAVED_PATH, lambda data: data["commands"].pop(name, None))
         print(f"Removed {name}. It was: {commands[name]}")
         return 0
+    if args == ["remove"]:
+        print("usage: smartsh saved remove NAME", file=sys.stderr)
+        return 2
     if args:
         line, problem = expand(shlex.join(args), None)
         print(line if line else problem, file=sys.stdout if line else sys.stderr)
