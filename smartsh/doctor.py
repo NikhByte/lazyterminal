@@ -32,7 +32,7 @@ def _check_prompt_toolkit() -> tuple[bool, str, str]:
     try:
         import prompt_toolkit
     except ImportError:
-        return False, "prompt_toolkit is not installed", "Run: pip install prompt_toolkit"
+        return False, "prompt_toolkit is not installed", "Install smartsh again: curl -fsSL https://raw.githubusercontent.com/NikhByte/lazyterminal/main/get.sh | sh"
     return True, f"prompt_toolkit {prompt_toolkit.__version__}", ""
 
 
