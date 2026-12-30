@@ -47,32 +47,37 @@ class Facts:
 
     def __init__(self) -> None:
         self.changed: dict[str, int] = {}  # repository -> files that are not committed
-        self.versions: dict[str, str] = {}  # program -> its version, once per session
-        self._asked: set[str] = set()
+        self.versions: dict[tuple[str, str], str] = {}  # program and folder -> its version; pyenv has one per folder
+        self._asked: dict[tuple[str, str], str] = {}  # and the path of the program that was asked
+        self._counting: set[str] = set()  # repositories that git is looking at right now
 
     def look_again(self, folder: str, ready: Callable[[], None]) -> None:
         git_dir = _find_git_dir(Path(folder))
-        if git_dir:
+        if git_dir and str(git_dir.parent) not in self._counting:  # in a huge repository git may still be busy
+            self._counting.add(str(git_dir.parent))
             threading.Thread(target=self._count, args=(str(git_dir.parent), ready), daemon=True).start()
         language = self._language(folder)
-        if language and language[1] not in self._asked:
-            self._asked.add(language[1])
-            threading.Thread(target=self._ask_version, args=(language[1], ready), daemon=True).start()
+        if language:
+            path = shutil.which(language[1])
+            if path and self._asked.get((language[1], folder)) != path:
+                self._asked[language[1], folder] = path
+                threading.Thread(target=self._ask_version, args=(language[1], folder, ready), daemon=True).start()
 
     def _count(self, repository: str, ready: Callable[[], None]) -> None:
-        text = _output(["git", "--no-optional-locks", "status", "--porcelain"], repository)
+        try:
+            text = _output(["git", "--no-optional-locks", "status", "--porcelain"], repository)
+        finally:
+            self._counting.discard(repository)
         now = len(text.splitlines())
         if self.changed.get(repository) != now:
             self.changed[repository] = now
             ready()
 
-    def _ask_version(self, program: str, ready: Callable[[], None]) -> None:
-        if not shutil.which(program):
-            return
-        text = _output([program, "version"] if program == "go" else [program, "--version"])
+    def _ask_version(self, program: str, folder: str, ready: Callable[[], None]) -> None:
+        text = _output([program, "version"] if program == "go" else [program, "--version"], folder)
         number = next((w.lstrip("vgo") for w in text.split() if w.lstrip("vgo")[:1].isdigit()), "")
         if number:
-            self.versions[program] = ".".join(number.split(".")[:2])
+            self.versions[program, folder] = ".".join(number.split(".")[:2])
             ready()
 
     @staticmethod
@@ -91,8 +96,9 @@ class Facts:
             count = self.changed.get(str(git_dir.parent), 0)
             found.append(("\ue0a0 " if shapes else "") + look.shorten(branch, 24) + (f" +{count}" if count else ""))
         language = self._language(folder)
-        if language and language[1] in self.versions:
-            found.append(f"{language[3] if shapes else language[2]} {self.versions[language[1]]}")
+        version = self.versions.get((language[1], folder)) if language else None
+        if language and version:
+            found.append(f"{language[3] if shapes else language[2]} {version}")
         found.append(time.strftime("%H:%M"))
         while len(found) > 1 and sum(get_cwidth(t) + 3 for t in found) > columns // 2:
             found.pop()  # the time goes first

@@ -65,14 +65,37 @@ class PromptTests(unittest.TestCase):
                 self.ask(facts, self.dir)
         self.assertEqual(facts.pieces(str(self.dir), 200, False)[1:3], ["trunk +2", "node 22.24"])
         (self.dir / "src").mkdir()
+        facts.versions["node", str(self.dir / "src")] = "22.24"
         self.assertEqual(facts.pieces(str(self.dir / "src"), 200, True)[1:3], ["\ue0a0 trunk +2", "\ue718 22.24"])
 
     def test_versions(self) -> None:
         for program, text, expected in (("python3", "Python 3.13.1\n", "3.13"), ("rustc", "rustc 1.84.0 (x 2025)\n", "1.84"), ("go", "go version go1.23.4 linux/amd64\n", "1.23"), ("node", "", None)):
             facts = prompt.Facts()
-            with patch.object(prompt.shutil, "which", return_value="x"), patch.object(prompt, "_output", return_value=text):
-                facts._ask_version(program, lambda: None)
-            self.assertEqual(facts.versions.get(program), expected)
+            with patch.object(prompt, "_output", return_value=text):
+                facts._ask_version(program, "/x", lambda: None)
+            self.assertEqual(facts.versions.get((program, "/x")), expected)
+
+    def test_one_question_at_a_time_and_again_when_the_program_changed(self) -> None:
+        self.repository()
+        facts, asked, done = prompt.Facts(), [], threading.Event()
+
+        def answer(argv: list[str], folder: str) -> str:
+            asked.append(argv[0])
+            done.wait(5)
+            return "v20.1.0" if argv[0] == "node" else ""
+
+        with patch.object(prompt, "_output", side_effect=answer), patch.object(prompt.shutil, "which", return_value="/a/node") as which:
+            before = set(threading.enumerate())
+            for _ in range(5):
+                facts.look_again(str(self.dir), lambda: None)
+            done.set()
+            [thread.join(10) for thread in set(threading.enumerate()) - before]
+            self.assertEqual(sorted(asked), ["git", "node"])
+            self.ask(facts, self.dir)
+            self.assertEqual(sorted(asked), ["git", "git", "node"])
+            which.return_value = "/venv/node"
+            self.ask(facts, self.dir)
+            self.assertEqual(asked.count("node"), 2)
 
     def test_it_does_not_wait(self) -> None:
         self.repository()
