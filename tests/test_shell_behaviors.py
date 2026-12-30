@@ -18,7 +18,7 @@ except ModuleNotFoundError:
 @unittest.skipIf(SmartShell is None, "prompt_toolkit not installed")
 class ShellBehaviorTests(unittest.TestCase):
     def test_cd_single_match_autocorrects(self) -> None:
-        shell = SmartShell()
+        shell = SmartShell(overrides={"confirm_guesses": False})
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
             (base / "new").mkdir()
