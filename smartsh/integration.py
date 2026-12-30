@@ -120,6 +120,11 @@ end
 # a failed command is run again after something else. The commands go through a pipe, so other users cannot
 # see them in the list of running programs.
 _RAN = r'''# Fix memory: remembers what made a failed command work again.
+__smartsh_answer() {  # for these, code 1 is an answer ("nothing found"), not a failure
+  case "$1" in *[\;\&\|]*) return 1 ;; esac
+  case "${1%% *}" in grep|egrep|rg|diff|cmp|test|\[|\[\[|false|pgrep) return 0 ;; esac
+  return 1
+}
 __smartsh_ran() {  # exit code, folder it was typed in, command
   local code="$1" dir="$2" line="$3" n="${#__smartsh_failed[@]}" i=0 k from
   local -a failed froms ats between
@@ -168,6 +173,7 @@ __smartsh_key() {  # on: the right arrow takes the fix; off: it is as before
     if [ "$1" = on ]; then bind -x "\"$key\": __smartsh_take"; else bind -r "$key"; bind "\"$key\": forward-char"; fi 2>/dev/null
   done
   if [ "$1" = off ] && [ -n "$__smartsh_bound" ]; then bind "$__smartsh_bound" 2>/dev/null; fi
+  if [ "$1" = off ] && [ -n "$__smartsh_bound_o" ]; then bind "$__smartsh_bound_o" 2>/dev/null; fi
 }
 __smartsh_after() {
   local code=$? last line dir="${__smartsh_dir:-$PWD}" ran="${__smartsh_enter:-}" new=
@@ -180,6 +186,7 @@ __smartsh_after() {
   if [ -n "$new" ] || { [ -n "$ran" ] && [ -n "${__smartsh_last+x}" ] && [ "$code" = "${__smartsh_code:-}" ]; }; then
     case $code in
       0|129|13[0-68]|14[0-9]) ;;  # it worked, or a signal such as Ctrl+C or Ctrl+Z
+      1) __smartsh_answer "$line" || __smartsh_help "$code" "$dir" "$line" ;;
       *) __smartsh_help "$code" "$dir" "$line" ;;
     esac
   fi
@@ -195,6 +202,7 @@ __smartsh_help() {
   __smartsh_fix="$(printf '%s\0%s' "$2" "$3" | command smartsh after "$1" "$key")"
 }
 __smartsh_bound="$(bind -p 2>/dev/null | command grep -m1 '^"\\e\[C":')"
+__smartsh_bound_o="$(bind -p 2>/dev/null | command grep -m1 '^"\\eOC":')"
 __smartsh_none=
 PS0="${PS0:-}"'${__smartsh_none:$((__smartsh_enter=1, 0))}'
 case "${PROMPT_COMMAND:-}" in
@@ -211,7 +219,7 @@ __smartsh_after() {
   # a line that starts with a space is meant to be forgotten
   if [[ -n ${__smartsh_line:-} && $__smartsh_line != ' '* ]]; then
     __smartsh_ran $code "$__smartsh_dir" "$__smartsh_line"
-    if (( code != 0 && (code < 129 || code == 137 || code == 139) )); then
+    if (( code != 0 && (code < 129 || code == 137 || code == 139) )) && ! { (( code == 1 )) && __smartsh_answer "$__smartsh_line" }; then
       __smartsh_fix="$(printf '%s\0%s' "$__smartsh_dir" "$__smartsh_line" | command smartsh after $code '→ takes it')"
     fi
   fi
@@ -292,6 +300,10 @@ function __smartsh_after --on-event fish_postexec
     set -g __smartsh_from
     set -g __smartsh_at
     set -g __smartsh_worked
+  end
+  # for these, code 1 is an answer ("nothing found"), not a failure
+  if test $code -eq 1; and string match -qr '^(e?grep|rg|diff|cmp|test|\\[|false|pgrep)( [^;&|]*)?$' -- "$argv[1]"
+    return
   end
   if test $code -ne 0; and test $code -lt 129 -o $code -eq 137 -o $code -eq 139
     set -g __smartsh_fix (printf '%s\0%s' "$__smartsh_dir" "$argv[1]" | command smartsh after $code '→ takes it')
