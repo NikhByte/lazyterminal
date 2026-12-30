@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>smartsh: typo and error help for bash and zsh</title>
+<title>smartsh: typo and error help for bash, zsh and fish</title>
 <meta name="description" content="smartsh fixes mistyped commands before they run and explains failed ones in plain English. Free, open source, no network calls.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="smartsh: typo and error help for bash and zsh">
+<meta property="og:title" content="smartsh: typo and error help for bash, zsh and fish">
 <meta property="og:description" content="Fixes mistyped commands before they run and explains failed ones in plain English.">
 <meta property="og:image" content="https://nikhbyte.github.io/lazyterminal/share.jpg">
 <meta name="twitter:card" content="summary_large_image">
@@ -159,7 +159,7 @@
   <section class="hero hero--collage" data-enter aria-labelledby="hero-h">
     <div class="wrap"><div class="hero-text grid hero__grid">
       <div class="hero__text span-5">
-        <h1 id="hero-h">Typo and error help for bash and zsh</h1>
+        <h1 id="hero-h">Typo and error help for bash, zsh and fish</h1>
         <p class="hero__lead">smartsh fixes a mistyped command before it runs and tells you in plain English why a command failed. One line in your shell's config, no network calls.</p>
         <div class="btn-row">
           <a class="btn btn--primary" href="#install">Install smartsh<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
@@ -329,7 +329,7 @@
       <div class="grid">
         <article class="card card--row card--open span-6 m-nolift">
           <h3>Asks before risky commands</h3>
-          <p>Lines that start like rm -rf /, mkfs or dd are held back, and so is any line that mentions a password or token.</p>
+          <p>Commands like rm -rf /, mkfs or dd are held back until you say yes. The smartsh shell also holds back a line with a password or token written in it.</p>
           <div class="panel" data-fx="gradient-mesh" data-fx-seed="23" data-fx-palette='{"bg":"#d9ccb7","surface":"#e9e0d2","ink":"#2a2622","muted":"#6f675c","accent":"#a8794a"}' data-fx-params='{"speed":0,"calm":0.2,"calmX":0.4,"calmY":0.95,"tint":0.6,"relief":0.35}' style="--calm-k:0%">
             <div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max:400px;--ax:max(24px, 50% - 200px);--ay:48px;--ay-sm:16px">
               <div class="ui ui-panel ui-checks" data-ui="checklist">
@@ -395,9 +395,9 @@
   <section class="section" id="private" data-moment="letters-assemble" aria-labelledby="private-h">
     <div class="wrap">
       <h2 class="mo-la__type" id="private-h">Nothing leaves your machine</h2>
-      <p class="mo-la__sub">smartsh makes no network calls and has no telemetry or account. What it learns from your history stays in one file you can read or reset.</p>
+      <p class="mo-la__sub">smartsh makes no network calls and has no telemetry or account. What it learns stays in a few files you can read or reset.</p>
       <ul class="rows private-rows">
-        <li><span class="rows__name">Where it keeps what it learns</span><span class="rows__value"><code>~/.local/share/smartsh/learning.json</code></span></li>
+        <li><span class="rows__name">Where it keeps what it learns</span><span class="rows__value"><code>~/.local/share/smartsh</code></span></li>
         <li><span class="rows__name">See what is stored</span><span class="rows__value"><code>smartsh learning status</code></span></li>
         <li><span class="rows__name">Forget all of it</span><span class="rows__value"><code>smartsh learning reset</code></span></li>
       </ul>
@@ -493,7 +493,7 @@
       <div class="grid">
         <div class="span-4 stack-4">
           <a class="nav__logo" href="#top"><span class="mark" data-mark="ring" aria-hidden="true"></span>smartsh</a>
-          <p class="footer__lede">Typo and error help for bash and zsh.</p>
+          <p class="footer__lede">Typo and error help for bash, zsh and fish.</p>
         </div>
         <div class="span-2 footer__col"><h3>Product</h3><ul><li><a href="#features">Features</a></li><li><a href="#private">Privacy</a></li></ul></div>
         <div class="span-2 footer__col"><h3>Start</h3><ul><li><a href="#install">Install</a></li><li><a href="#faq">Questions</a></li></ul></div>

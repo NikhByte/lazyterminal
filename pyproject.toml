@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "lazyterminal"
 dynamic = ["version"]
-description = "smartsh: a small shell on top of bash that fixes typos, suggests commands and explains failures."
+description = "smartsh: fixes terminal typos and explains errors in plain English, inside bash, zsh and fish or as a small shell of its own."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
