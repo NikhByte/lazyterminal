@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
+import tarfile
 import tempfile
 import unittest
 from pathlib import Path
@@ -58,6 +60,23 @@ class InstallTests(ScriptCase):
         self.assertEqual((done.returncode, done.stdout), (1, ""))
         self.assertIn("found: Python 3.8.1", done.stderr)
         self.assertFalse(self.data.exists())
+
+
+
+class BundleTests(ScriptCase):
+    def test_what_is_in_it(self) -> None:
+        project = self.home / "project"
+        shutil.copytree(ROOT / "smartsh", project / "smartsh")
+        (project / "smartsh" / "__pycache__").mkdir(exist_ok=True)
+        (project / "smartsh" / "__pycache__" / "old.pyc").write_text("x", encoding="utf-8")
+        for name in ("export_bundle.sh", "install.sh", "uninstall.sh", "requirements.txt", "pyproject.toml", "README.md", "LICENSE"):
+            shutil.copy(ROOT / name, project / name)
+        done = self.run_script("bash", str(project / "export_bundle.sh"))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        with tarfile.open(next((project / "dist").glob("*.tar.gz"))) as bundle:
+            names = {name.partition("/")[2] for name in bundle.getnames()}
+        self.assertTrue({"LICENSE", "install.sh", "smartsh/cli.py"} <= names)
+        self.assertFalse([name for name in names if "__pycache__" in name])
 
 
 if __name__ == "__main__":
