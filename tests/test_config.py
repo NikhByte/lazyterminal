@@ -14,6 +14,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from smartsh import config, settings
+from smartsh.defaults import DEFAULT_SENSITIVE_PATTERNS
 
 
 class ConfigCase(unittest.TestCase):
@@ -58,6 +59,14 @@ class BrokenFileTests(ConfigCase):
         cfg, said = self.load()
         self.assertEqual(cfg["theme"], "warm")
         self.assertIn("not UTF-8", said)
+
+
+class WrongValueTests(ConfigCase):
+    def test_a_list_as_theme_and_odd_patterns(self) -> None:
+        self.write('{"theme": ["a"], "learning_denylist_patterns": [5, {"a": 1}, null, "mine"]}')
+        cfg, _ = self.load()
+        self.assertEqual(cfg["theme"], "warm")
+        self.assertEqual(cfg["learning_denylist_patterns"], [*DEFAULT_SENSITIVE_PATTERNS, "mine"])
 
 
 class SeveralTerminalsTests(ConfigCase):

@@ -62,7 +62,7 @@ def _merge_with_defaults(cfg: dict) -> dict:
     for key, value in cfg.items():
         if key not in _GONE:
             merged[key] = value
-    if merged["theme"] not in {"warm", "terminal"}:
+    if merged["theme"] not in ("warm", "terminal"):
         merged["theme"] = "warm"
 
     default_typos = deepcopy(default_config()["typo_map"])
@@ -74,11 +74,9 @@ def _merge_with_defaults(cfg: dict) -> dict:
     default_patterns = list(default_config()["learning_denylist_patterns"])
     loaded_patterns = cfg.get("learning_denylist_patterns", [])
     if isinstance(loaded_patterns, list):
-        seen = set(default_patterns)
         for pattern in loaded_patterns:
-            if pattern not in seen:
+            if isinstance(pattern, str) and pattern not in default_patterns:
                 default_patterns.append(pattern)
-                seen.add(pattern)
     merged["learning_denylist_patterns"] = default_patterns
 
     return merged
