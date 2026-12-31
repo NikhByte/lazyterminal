@@ -123,7 +123,7 @@ end
 _RAN = r'''# Fix memory: remembers what made a failed command work again.
 __smartsh_answer() {  # for these, code 1 is an answer ("nothing found"), not a failure
   case "$1" in *[\;\&\|]*) return 1 ;; esac
-  case "${1%% *}" in grep|egrep|rg|diff|cmp|test|\[|\[\[|false|pgrep) return 0 ;; esac
+  case "${1%% *}" in grep|egrep|fgrep|rg|diff|cmp|test|\[|\[\[|false|pgrep) return 0 ;; esac
   return 1
 }
 __smartsh_ran() {  # exit code, folder it was typed in, command
@@ -307,7 +307,7 @@ function __smartsh_after --on-event fish_postexec
     set -g __smartsh_worked
   end
   # for these, code 1 is an answer ("nothing found"), not a failure
-  if test $code -eq 1; and string match -qr '^(e?grep|rg|diff|cmp|test|\\[|false|pgrep)( [^;&|]*)?$' -- "$argv[1]"
+  if test $code -eq 1; and string match -qr '^([ef]?grep|rg|diff|cmp|test|\\[|false|pgrep)( [^;&|]*)?$' -- "$argv[1]"
     return
   end
   if test $code -ne 0; and test $code -lt 129 -o $code -eq 137 -o $code -eq 139

@@ -282,6 +282,6 @@ EVERYDAY = {
         "node make find tar echo touch chmod ps kill top htop df du man tail head less wget unzip zip npx pnpm yarn "
         "kubectl systemctl history pwd which chown sed awk sort diff ping scp rsync smartsh tmux cargo go java gcc "
         "bash zsh fish gh snap brew dnf pacman rmdir ln wc whoami uname date free mount file tree jq sleep "
-        "export source alias pipx uv bun deno rustc javac cmake terraform helm journalctl killall reboot".split()
+        "export source alias pipx uv bun deno rustc javac cmake terraform helm journalctl killall reboot uptime".split()
     )
 }

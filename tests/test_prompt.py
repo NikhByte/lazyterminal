@@ -143,6 +143,19 @@ class PromptTests(unittest.TestCase):
             self.assertTrue(all(style.startswith("bg:#") for style, _ in out), length)
             self.assertEqual(text, "x" * length + " " * max(0, 59 - length), length)
 
+    def test_multiline_and_rprompt_with_glass(self) -> None:
+        class Input:
+            lineno, width, fragments = 1, 80, [("", "echo bye")]
+
+        glass = prompt.Glass(lambda: 20, lambda: True, lambda: 10)
+        cont = glass.apply_transformation(Input).fragments
+        self.assertTrue(all(style.startswith("bg:#") for style, _ in cont))
+        self.assertEqual("".join(t for _, t in cont), "echo bye")
+
+        Input.lineno, Input.width, Input.fragments = 0, 100, [("", "ls")]
+        short = glass.apply_transformation(Input).fragments
+        self.assertLessEqual(20 + sum(get_cwidth(t) for _, t in short), 87)
+
     def test_shapes_only_where_the_terminal_draws_them(self) -> None:
         for env, expected in (({"TERM": "xterm-kitty"}, True), ({"TERM": "xterm-256color"}, False), ({"TERM": "xterm-256color", "TERM_PROGRAM": "WezTerm"}, True), ({"TERM": "xterm-kitty", "TMUX": "x"}, False)):
             with patch.dict(os.environ, env, clear=True):
@@ -180,6 +193,20 @@ class CardTests(unittest.TestCase):
             amber = re.findall(r"38;2;242;180;92[^m]*m([^\x1b]*)", "".join(lines))
             self.assertEqual("".join(amber).replace(" ", ""), "HEREHERE", columns)
             self.assertEqual({get_cwidth(re.sub(r"\x1b\[[\d;]*m", "", line)) for line in lines}, {columns - 1})
+
+    def test_wide_characters_stay_inside_card_width(self) -> None:
+        class Terminal(io.StringIO):
+            def isatty(self) -> bool:
+                return True
+
+        rows = [[("", "日本語テスト" * 3), ("accent", "MARK"), ("", " end " + "x" * 20), ("bad", "TAIL")]]
+        with patch("shutil.get_terminal_size", return_value=os.terminal_size((36, 30))), redirect_stdout(Terminal()):
+            lines = look.card(rows, "warm", "")
+        self.assertEqual({get_cwidth(re.sub(r"\x1b\[[\d;]*m", "", line)) for line in lines}, {35})
+        amber = "".join(re.findall(r"38;2;242;180;92[^m]*m([^\x1b]*)", "".join(lines)))
+        bad = "".join(re.findall(r"38;2;255;143;122[^m]*m([^\x1b]*)", "".join(lines)))
+        self.assertEqual(amber.replace(" ", ""), "MARK")
+        self.assertEqual(bad.replace(" ", ""), "TAIL")
 
     def test_in_the_shell(self) -> None:
         with tempfile.TemporaryDirectory() as tmp, create_pipe_input() as pipe, create_app_session(input=pipe, output=DummyOutput()):

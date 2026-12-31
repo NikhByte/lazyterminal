@@ -69,7 +69,8 @@ def suggest_command(first_token: str, candidates: Iterable[str], threshold: floa
                 continue
         cost = typing_cost(word, name)
         if place is None:
-            if cost > allowed:
+            # short obscure tools (smart -> smartd) need a tighter edit bound than missing a trailing letter
+            if cost > (0.8 if size < 6 else allowed):
                 continue
             cost += 0.5
         elif cost > allowed and not (size == 2 and len(name) == 3 and cost <= 1.0):

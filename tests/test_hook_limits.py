@@ -8,7 +8,7 @@ import unittest
 
 from smartsh.integration import SNIPPETS
 
-ANSWERS = ("grep x y", "rg x", "diff a b", "[ -f x ]", "[[ -f x ]]", "test -f x", "false")
+ANSWERS = ("grep x y", "fgrep x y", "rg x", "diff a b", "[ -f x ]", "[[ -f x ]]", "test -f x", "false")
 FAILURES = ("npm test", "make", "grep x y | wc -l", "test -f a && make", "grepx", "git grep x")
 
 

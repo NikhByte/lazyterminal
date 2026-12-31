@@ -116,10 +116,70 @@ def shorten(text: str, width: int) -> str:
     return f"{text[: width // 2]}…{text[-(width - width // 2 - 1):]}"
 
 
+def _wrap_spans(row: list[tuple[str, str]], room: int, indent: str = "  ") -> list[list[tuple[str, str]]]:
+    """Wrap (role, text) spans by display width so wide characters fit and keep their colours."""
+    from prompt_toolkit.utils import get_cwidth
+
+    cells = [(role, ch) for role, text in row for ch in text]
+    if not cells or sum(get_cwidth(ch) for _, ch in cells) <= room:
+        return [cells]
+    # Split into runs of spaces and non-space words; drop whitespace at wrap boundaries.
+    runs: list[tuple[bool, list[tuple[str, str]]]] = []
+    for item in cells:
+        space = item[1].isspace()
+        if not runs or runs[-1][0] != space:
+            runs.append((space, [item]))
+        else:
+            runs[-1][1].append(item)
+
+    def width(part: list[tuple[str, str]]) -> int:
+        return sum(get_cwidth(ch) for _, ch in part)
+
+    indent_cells = [("", ch) for ch in indent]
+    indent_width = width(indent_cells)
+    lines: list[list[tuple[str, str]]] = []
+    line: list[tuple[str, str]] = []
+    used = 0
+    has_word = False
+    pending: list[tuple[str, str]] = []
+
+    def finish() -> None:
+        nonlocal line, used, has_word, pending
+        lines.append(line)
+        line, used, has_word, pending = list(indent_cells), indent_width, False, []
+
+    for space, run in runs:
+        if space:
+            if has_word:
+                pending += run
+            else:
+                # Keep leading spaces on the first line.
+                line += run
+                used += width(run)
+            continue
+        gap = width(pending)
+        if has_word and used + gap + width(run) > room:
+            finish()
+            gap = 0
+        else:
+            line += pending
+            used += gap
+            pending = []
+        for item in run:
+            ch_w = get_cwidth(item[1])
+            if has_word and used + ch_w > room:
+                finish()
+            line.append(item)
+            used += ch_w
+            has_word = True
+    if line or not lines:
+        lines.append(line)
+    return lines
+
+
 def card(rows: list[list[tuple[str, str]]], theme: str, right: str = "") -> list[str]:
     """Lines of (role, text) on reddish glass that fades out, for print(). `right` is shown at the end of the first."""
     import shutil
-    import textwrap
 
     from prompt_toolkit.utils import get_cwidth
 
@@ -136,19 +196,8 @@ def card(rows: list[list[tuple[str, str]]], theme: str, right: str = "") -> list
     out = []
     for n, row in enumerate(rows):
         room = width - 2 - (get_cwidth(right) + 2 if right and n == 0 else 0)
-        whole = "".join(text for _, text in row)
-        roles = [role for role, text in row for _ in text]
-        indent = "  "
-        lines = textwrap.wrap(whole, room, subsequent_indent=indent, drop_whitespace=True, break_long_words=True) if get_cwidth(whole) > room else [whole]
-        at = 0
-        for m, text in enumerate(lines):
-            if m:
-                at = max(0, whole.find(text.strip()[:12], at))
-            cells = []
-            for k, ch in enumerate(text):
-                spot = at + k - (len(indent) if m else 0)
-                cells.append((roles[min(max(0, spot), len(roles) - 1)] if roles else "", ch))
-            cells = [("", " "), *cells]
+        for m, wrapped in enumerate(_wrap_spans(row, max(1, room))):
+            cells = [("", " "), *wrapped]
             used = sum(get_cwidth(ch) for _, ch in cells)
             tail = right if n == 0 and m == 0 else ""
             cells += [("", " ")] * max(0, width - used - get_cwidth(tail) - bool(tail)) + [("dim", ch) for ch in tail] + [("", " ")] * bool(tail)
@@ -162,7 +211,6 @@ def card(rows: list[list[tuple[str, str]]], theme: str, right: str = "") -> list
                 line += ch
                 place += get_cwidth(ch)
             out.append(line + "\x1b[0m")
-            at += len(text.strip() if m else text)
     return out
 
 

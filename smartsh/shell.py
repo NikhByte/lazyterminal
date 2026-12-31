@@ -93,8 +93,11 @@ class SmartCompleter(Completer):
     def get_completions(self, document, complete_event):
         typed = document.text_before_cursor
         words, last = complete.split_last(typed)
-        whole_lines = words and words[0] in {"npm", "pnpm", "yarn", "bun", "make"}  # npm run dev, make test
-        if words and not whole_lines and (last or words[0] not in SUBCOMMANDS):  # `git ` alone: what you use here
+        whole_lines = bool(words) and (
+            (words[0] == "make" and len(words) == 1)
+            or (words[0] in {"npm", "pnpm", "yarn", "bun"} and (len(words) == 1 or (len(words) == 2 and words[1] in {"run", "run-script"})))
+        )  # npm run dev, make test
+        if words and not whole_lines and (last or len(words) > 1 or words[0] not in SUBCOMMANDS):  # `git ` alone: what you use here
             found, length = complete.after_first_word(typed)
             for text, note in found:
                 yield Completion(text, start_position=-length, display=os.path.basename(text.rstrip("/")) or text, display_meta=note)
@@ -161,7 +164,13 @@ class SmartShell:
             complete_while_typing=Condition(lambda: self.cfg.get("menu_while_typing_enabled", False)),
             reserve_space_for_menu=8,
             key_bindings=self._key_bindings(),
-            input_processors=[glass_prompt.Glass(lambda: glass_prompt.width_of(self._prompt()), self._on_glass)],
+            input_processors=[
+                glass_prompt.Glass(
+                    lambda: glass_prompt.width_of(self._prompt()),
+                    self._on_glass,
+                    lambda: glass_prompt.width_of(self._right_prompt()),
+                )
+            ],
         )
 
     def _key_bindings(self) -> KeyBindings:

@@ -127,17 +127,27 @@ def width_of(fragments: Fragments) -> int:
 class Glass(Processor):
     """Glass behind the command that is being typed, up to where it has faded into the background."""
 
-    def __init__(self, prompt_width: Callable[[], int], on: Callable[[], bool]) -> None:
-        self.prompt_width, self.on = prompt_width, on
+    def __init__(
+        self,
+        prompt_width: Callable[[], int],
+        on: Callable[[], bool],
+        rprompt_width: Callable[[], int] = lambda: 0,
+    ) -> None:
+        self.prompt_width, self.on, self.rprompt_width = prompt_width, on, rprompt_width
 
     def apply_transformation(self, ti: TransformationInput) -> Transformation:
-        start = self.prompt_width()
+        if not self.on():
+            return Transformation(ti.fragments)
+        multiline_continuation = ti.lineno > 0
+        start = 0 if multiline_continuation else self.prompt_width()
         end = fades = min(WIDEST, ti.width - 1)
         used = sum(get_cwidth(text) for _, text, *_ in ti.fragments)
-        if not self.on() or ti.lineno:
-            return Transformation(ti.fragments)
-        if start + used >= ti.width - 1:
-            end = start  # the line wraps: glass behind what is typed, and nothing to fill up
+        if multiline_continuation or start + used >= ti.width - 1:
+            end = start  # wrap/continuation lines: glass behind typed text only
+        else:
+            reserve = self.rprompt_width()
+            if reserve:
+                end = min(end, ti.width - 1 - reserve - 2)
         out, place = [], start
         for style, text, *rest in ti.fragments:
             for ch in text:

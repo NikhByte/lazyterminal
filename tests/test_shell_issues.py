@@ -91,7 +91,8 @@ class LimitTests(ShellCase):
 class SecretTests(ShellCase):
     def test_a_word_alone_is_no_secret(self) -> None:
         for line in ("git grep password", "cat token_notes.txt", "git log -S secret", "echo $TOKEN", "deploy --token $TOKEN",
-                     'export API_KEY="$KEY"', "man passwd", "ls secret/", "npm run token:refresh"):
+                     'export API_KEY="$KEY"', "man passwd", "ls secret/", "npm run token:refresh", 'if api_key == "foo"',
+                     "git grep 'password = '", 'echo api_key = ""'):
             self.assertTrue(self.shell._handle_sensitive_guard(line), line)
             if re.search("password|token|secret|passwd|key", line, re.I):
                 self.assertTrue(self.shell._is_sensitive(line), line)  # still never stored
@@ -100,7 +101,8 @@ class SecretTests(ShellCase):
         self.shell.cfg["learning_denylist_patterns"] = [*self.shell._denylist(), "acme"]
         with redirect_stdout(io.StringIO()):
             for line in ("export API_TOKEN=abc123", "deploy --token=abc", "deploy --token abc", "PASSWORD='x y' run", "mysql -pX db",
-                         "curl -d '{\"api_key\": \"abc\"}' x.com", "curl -u me:pw x.com", "./acme"):
+                         "curl -d '{\"api_key\": \"abc\"}' x.com", "curl -u me:pw x.com", 'python3 -c \'api_key = "abcdef123"\'',
+                         'echo api_key = "abcdef123"', "./acme"):
                 self.assertFalse(self.shell._handle_sensitive_guard(line), line)
 
 

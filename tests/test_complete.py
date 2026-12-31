@@ -54,9 +54,15 @@ class CompleteTests(ShellCase):
             self.assertEqual(done.returncode, 0, line)
 
     def test_subcommands_and_your_own_lines(self) -> None:
-        self.assertEqual(self.tab("git sta"), ["git stage", "git stash", "git status"])
         (self.dir / "package.json").write_text('{"scripts": {"dev": "x"}}')
+        (self.dir / "Makefile").write_text("build:\n\techo ok\n")
+        self.assertEqual(self.tab("git sta"), ["git stage", "git stash", "git status"])
+        self.assertIn("git status README.md", self.tab("git status "))
+        self.assertIn("git status", self.tab("git "))
         self.assertIn("npm run dev", self.tab("npm run d"))
+        self.assertIn("npm run dev README.md", self.tab("npm run dev "))
+        self.assertIn("make build", self.tab("make b"))
+        self.assertIn("make build README.md", self.tab("make build "))
         self.assertTrue(self.tab("gi"))
 
     def test_the_tab_key(self) -> None:
