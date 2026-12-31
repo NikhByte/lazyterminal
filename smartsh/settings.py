@@ -39,7 +39,8 @@ VALUES = {"on": True, "off": False}
 
 def store(name: str, value: object) -> bool:
     config.change_config(lambda cfg: cfg.update({name: value}))
-    return read_json(config.CONFIG_PATH).get(name) == value
+    default = config.default_config()[name]  # not written down
+    return read_json(config.CONFIG_PATH).get(name, default) == value
 
 
 def _not_written() -> int:

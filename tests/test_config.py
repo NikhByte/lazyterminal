@@ -117,5 +117,45 @@ class SeveralTerminalsTests(ConfigCase):
         self.assertFalse(json.loads(real.read_text())["stats_enabled"])
 
 
+class OnlyChangesTests(ConfigCase):
+    def saved(self) -> dict:
+        return json.loads(self.path.read_text())
+
+    def test_a_new_file_is_empty(self) -> None:
+        self.assertEqual(self.load()[0], config.default_config())
+        self.assertEqual(self.saved(), {})
+
+    def test_an_old_full_file_keeps_only_your_changes(self) -> None:
+        full = config.default_config()
+        full["typo_map"] = {**full["typo_map"], "udate": "update", "gti": "gitk", "mine": "ls"}
+        full["learning_denylist_patterns"] = [*full["learning_denylist_patterns"], "acme"]
+        full.update(custom_commands=["deploy"], trash_days=7, header_enabled=True, from_a_newer_version=1)
+        self.write(json.dumps(full))
+        cfg, _ = self.load()
+        self.assertEqual(self.saved(), {
+            "header_enabled": True, "trash_days": 7, "typo_map": {"gti": "gitk", "mine": "ls"}, "custom_commands": ["deploy"],
+            "learning_denylist_patterns": ["acme"], "from_a_newer_version": 1,
+        })
+        self.assertNotIn("udate", cfg["typo_map"])
+        self.assertEqual((cfg["typo_map"]["sl"], cfg["trash_days"], cfg["custom_commands"]), ("ls", 7, ["deploy"]))
+        self.assertEqual(cfg["learning_denylist_patterns"], [*DEFAULT_SENSITIVE_PATTERNS, "acme"])
+        before = self.path.stat().st_ino  # a new file is swapped in on every write
+        self.assertEqual(self.load()[0], cfg)
+        self.assertEqual(self.path.stat().st_ino, before)
+
+    def test_a_better_default_arrives(self) -> None:
+        self.write(json.dumps({**config.default_config(), "stats_enabled": False}))
+        self.load()
+        with patch.object(config, "default_config", return_value={**config.default_config(), "notice_seconds": 60}):
+            cfg, _ = self.load()
+        self.assertEqual((cfg["notice_seconds"], cfg["stats_enabled"]), (60, False))
+
+    def test_back_to_the_default(self) -> None:
+        self.assertTrue(settings.store("stats_enabled", False))
+        self.assertEqual(self.saved(), {"stats_enabled": False})
+        self.assertTrue(settings.store("stats_enabled", True))
+        self.assertEqual(self.saved(), {})
+
+
 if __name__ == "__main__":
     unittest.main()

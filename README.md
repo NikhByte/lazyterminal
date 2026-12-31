@@ -385,7 +385,8 @@ A change counts at once in your normal terminal and in the `smartsh` shell you t
 `smartsh` shells need `smartsh reload`.
 
 The file behind it is `~/.config/smartsh/config.json`, which also holds the settings below that are not
-on/off. Run `smartsh reload` inside the shell after editing it.
+on/off. It only holds what you changed; everything else follows the defaults, also when a new version
+improves them. Run `smartsh reload` inside the shell after editing it.
 
 | Key | Does |
 |---|---|

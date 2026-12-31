@@ -18,6 +18,7 @@ CONFIG_DIR = Path.home() / ".config" / "smartsh"
 CONFIG_PATH = CONFIG_DIR / "config.json"
 
 _GONE = {"home_enabled", "home_motion_enabled", "fix_memory_in_terminal_enabled"}  # settings that no longer exist
+_OLD_TYPOS = {"udate": "update"}  # once a default, and copied into everyone's file
 
 
 def default_config() -> dict:
@@ -83,6 +84,22 @@ def _merge_with_defaults(cfg: dict) -> dict:
     return merged
 
 
+def _changed_only(cfg: dict) -> dict:
+    """What the file holds: only what differs from the defaults, so that better defaults reach everyone."""
+    kept = {}
+    for key, default in default_config().items():
+        value = cfg[key]
+        if key == "typo_map":
+            value = {t: meant for t, meant in value.items() if default.get(t) != meant and _OLD_TYPOS.get(t) != meant}
+        elif key == "learning_denylist_patterns":
+            value = [pattern for pattern in value if pattern not in default]
+        elif value == default:
+            continue
+        if value or key not in ("typo_map", "learning_denylist_patterns"):
+            kept[key] = value
+    return {**kept, **{key: value for key, value in cfg.items() if key not in default_config()}}
+
+
 def _checked(cfg: dict) -> dict:
     """The settings to work with. A value of the wrong kind counts as not set; the file keeps it."""
     good = dict(cfg)
@@ -110,8 +127,8 @@ def change_config(change: Callable[[dict], None]) -> dict:
         merged = _merge_with_defaults(data)
         change(merged)
         data.clear()
-        data.update(merged)
-        result.update(merged)
+        data.update(_changed_only(merged))
+        result.update(_merge_with_defaults(data))
 
     if not update_json(CONFIG_PATH, apply):  # nothing can be written there: go on without
         result = _merge_with_defaults(read_json(CONFIG_PATH))
@@ -145,7 +162,7 @@ def load_config() -> dict:
         if not isinstance(loaded, dict):
             raise json.JSONDecodeError("config must be object", "", 0)
         merged = _merge_with_defaults(loaded)
-        return _checked(merged) if merged == loaded else change_config(lambda cfg: None)
+        return _checked(merged) if _changed_only(merged) == loaded else change_config(lambda cfg: None)
     except ValueError as error:  # left as it is, so that it can be put right
         what = f"has a mistake at line {error.lineno}" if isinstance(error, json.JSONDecodeError) else "is not UTF-8 text"
         print(f"smartsh: {CONFIG_PATH} {what}, so the default settings are used.", file=sys.stderr)
