@@ -33,6 +33,14 @@ USAGE = """usage: smartsh [--no-explain] [--help] [--version] [command]
   --version             print the version
 """
 
+# these need the running shell, which answers them itself
+_IN_THE_SHELL = {
+    "here": ["smartsh here"],
+    "config": ["smartsh config"],
+    "reload": ["smartsh reload"],
+    "learning": ["smartsh learning status", "smartsh learning reset"],
+}
+
 
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
@@ -121,6 +129,10 @@ def main(argv: list[str] | None = None) -> int:
         from .settings import set_main
 
         return set_main(args[1:])
+    if args[0] in _IN_THE_SHELL:
+        lines = " or ".join(f"`{line}`" for line in _IN_THE_SHELL[args[0]])
+        print(f"smartsh: type {lines} inside the smartsh shell. Start it with: smartsh", file=sys.stderr)
+        return 2
     print(f"smartsh: unknown {'option' if args[0].startswith('-') else 'command'} '{args[0]}'\n", file=sys.stderr)
     print(USAGE, end="", file=sys.stderr)
     return 2
