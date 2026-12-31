@@ -22,7 +22,7 @@ class CliTests(unittest.TestCase):
     def test_version(self) -> None:
         code, out, _ = self.run_cli(["--version"])
         self.assertEqual(code, 0)
-        self.assertIn(__version__, out)
+        self.assertEqual(out, f"smartsh {__version__}\n")
 
     def test_help(self) -> None:
         code, out, _ = self.run_cli(["--help"])

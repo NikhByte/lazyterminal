@@ -44,7 +44,7 @@ def main(argv: list[str] | None = None) -> int:
         print(USAGE, end="")
         return 0
     if args[0] in {"-V", "--version", "version"}:
-        print(f"lazyterminal {__version__}")
+        print(f"smartsh {__version__}")
         return 0
     if args[0] == "doctor":
         from .doctor import main as run_doctor

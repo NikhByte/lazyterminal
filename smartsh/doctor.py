@@ -83,7 +83,7 @@ def run_checks() -> list[tuple[bool, str, str]]:
 
 
 def main() -> int:
-    print(f"lazyterminal {__version__} doctor")
+    print(f"smartsh {__version__} doctor")
     results = run_checks()
     for ok, message, fix in results:
         print(f"  [{'ok' if ok else '!!'}] {message}")
