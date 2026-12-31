@@ -207,7 +207,7 @@ class LookTests(SearchCase):
             shell.theme = "warm"
             for line, back in (("vim x", True), ("sudo less x", True), ("git log", True), ("ls", False), ("git status", False)):
                 out = Terminal()
-                with patch.object(shell_mod.runner, "run_and_follow", side_effect=lambda *a: (out.write("RUN"), (0, "", ""))[1]), redirect_stdout(out):
+                with patch.object(shell_mod.runner, "run_and_follow", side_effect=lambda *a, out=out: (out.write("RUN"), (0, "", ""))[1]), redirect_stdout(out):
                     shell._run_external(line)
                 before, _, after = out.getvalue().partition("RUN")
                 self.assertEqual(("\x1b]111\x07" in before, "\x1b]11;#1f1b18\x07" in after), (back, back), line)

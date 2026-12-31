@@ -13,6 +13,7 @@ bash tests/smoke_test.sh
 ```
 
 All tests should pass before and after your change. CI runs them on Python 3.10 to 3.13, Debian and macOS.
+It also runs `ruff check .` (`pip install ruff`), which should find nothing.
 
 ## Where things live
 
